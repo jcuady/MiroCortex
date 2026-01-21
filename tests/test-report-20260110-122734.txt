@@ -1,0 +1,41 @@
+VRAIN Test Report
+Generated: Sat Jan 10 12:27:34 PST 2026
+==========================
+Total: 32
+Passed: 32
+Failed: 0
+Pass Rate: 100%
+
+Results:
+✓ Server is running
+✓ Landing page loads
+✓ Login page loads
+✓ Signup page loads
+✓ Chat page loads
+✓ Verify page loads
+✓ Mind page loads
+✓ Memory page loads
+✓ Network page loads
+✓ Chat API exists
+✓ Upload API exists
+✓ Debug models API exists
+✓ Page contains Next.js scripts
+✓ Page contains styles
+✓ Landing page has VRAIN branding
+✓ Login page has email input
+✓ Login page has password input
+✓ Signup page has first name field
+✓ Signup page has create account button
+✓ Chat page has message input
+✓ Server sends headers
+✓ Content-Type is set
+✓ .env.local exists
+✓ Supabase URL configured
+✓ Supabase Anon Key configured
+✓ Google AI API Key configured
+✓ API routes exist
+✓ Components exist
+✓ Supabase config exists
+✓ Final setup SQL exists
+✓ Test database SQL exists
+✓ TypeScript compilation
