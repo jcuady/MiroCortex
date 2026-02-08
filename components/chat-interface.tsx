@@ -1,17 +1,22 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useBrain } from '@/lib/brain-context';
 import { motion } from 'framer-motion';
-import { Send, User, Bot, FileText } from 'lucide-react';
+import { Send, User, Bot, FileText, Download, MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { AuthModal } from '@/components/auth-modal';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DottedSurface } from '@/components/ui/dotted-surface';
+import { DropZoneOverlay } from '@/components/ui/drop-zone-overlay';
+import { UploadProgress } from '@/components/ui/upload-progress';
+import { useKeyboardShortcuts } from '@/lib/hooks/useKeyboardShortcuts';
+import { exportChatToMarkdown, exportChatToPDF } from '@/lib/export';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { toast } from 'sonner';
 
 interface Message {
     id: string;
@@ -22,11 +27,27 @@ interface Message {
 }
 
 export function ChatInterface() {
-    const { toggleMemorySimulation, refreshChatTrigger, session } = useBrain();
+    const {
+        toggleMemorySimulation,
+        refreshChatTrigger,
+        session,
+        uploadFile,
+        isUploading,
+        uploadProgress,
+        uploadStatus,
+        uploadFileName,
+        clearChat,
+        currentConversationId,
+        setCurrentConversationId
+    } = useBrain();
     const scrollRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
+    const [showExportMenu, setShowExportMenu] = useState(false);
 
     // Usage Limits (session managed by BrainProvider)
     const [messageCount, setMessageCount] = useState(0);
@@ -56,10 +77,15 @@ export function ChatInterface() {
                     headers['Authorization'] = `Bearer ${session.access_token}`;
                 }
 
-                const res = await fetch('/api/chat', { headers });
+                // Build URL with conversation_id if available
+                let url = '/api/chat';
+                if (currentConversationId) {
+                    url += `?conversation_id=${currentConversationId}`;
+                }
+
+                const res = await fetch(url, { headers });
                 if (!res.ok) {
                     if (res.status === 401) {
-                        // Session might be expired or not ready, silence error or redirect
                         console.log("Chat history unauthorized - likely guest or session init delay.");
                         return;
                     }
@@ -68,7 +94,6 @@ export function ChatInterface() {
                 const data = await res.json();
                 if (Array.isArray(data)) {
                     setMessages(data);
-                    // Scroll to bottom after loading
                     setTimeout(() => scrollRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
                 }
             } catch (err) {
@@ -76,13 +101,100 @@ export function ChatInterface() {
             }
         };
         fetchHistory();
-    }, [refreshChatTrigger]); // Reload when upload happens
+    }, [refreshChatTrigger, currentConversationId]); // Reload when conversation changes
 
     useEffect(() => {
         if (scrollRef.current) {
             scrollRef.current.scrollIntoView({ behavior: 'smooth' });
         }
     }, [messages, isLoading]);
+
+    // Keyboard Shortcuts
+    useKeyboardShortcuts([
+        { key: 'k', ctrl: true, handler: () => inputRef.current?.focus() },
+        { key: 'n', ctrl: true, handler: () => { clearChat(); setMessages([]); toast.success('New chat started'); } },
+        { key: 'u', ctrl: true, handler: () => fileInputRef.current?.click() },
+        { key: 'Escape', handler: () => setShowExportMenu(false) },
+    ]);
+
+    // Drag and Drop Handlers
+    const handleDragEnter = useCallback((e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(true);
+    }, []);
+
+    const handleDragLeave = useCallback((e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        // Only set to false if we're leaving the main container
+        if (e.currentTarget === e.target) {
+            setIsDragging(false);
+        }
+    }, []);
+
+    const handleDragOver = useCallback((e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+    }, []);
+
+    const handleDrop = useCallback(async (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length === 0) return;
+
+        if (!isAuthenticated) {
+            setShowAuthModal(true);
+            toast.error('Sign in required', { description: 'Please sign in to upload files' });
+            return;
+        }
+
+        // Upload the first file
+        const file = files[0];
+        try {
+            await uploadFile(file);
+            toast.success('File uploaded', { description: file.name });
+        } catch (error: any) {
+            toast.error('Upload failed', { description: error.message });
+        }
+    }, [isAuthenticated, uploadFile]);
+
+    // Handle file input change
+    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (!isAuthenticated) {
+            setShowAuthModal(true);
+            toast.error('Sign in required', { description: 'Please sign in to upload files' });
+            e.target.value = '';
+            return;
+        }
+
+        try {
+            await uploadFile(file);
+            toast.success('File uploaded', { description: file.name });
+        } catch (error: any) {
+            toast.error('Upload failed', { description: error.message });
+        }
+        e.target.value = '';
+    };
+
+    // Export handlers
+    const handleExportMarkdown = () => {
+        exportChatToMarkdown(messages, 'VrainAI Chat');
+        setShowExportMenu(false);
+        toast.success('Chat exported as Markdown');
+    };
+
+    const handleExportPDF = () => {
+        exportChatToPDF(messages, 'VrainAI Chat');
+        setShowExportMenu(false);
+        toast.success('Opening print dialog for PDF');
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -122,7 +234,10 @@ export function ChatInterface() {
                     'Content-Type': 'application/json',
                     ...(session?.access_token ? { 'Authorization': `Bearer ${session.access_token}` } : {})
                 },
-                body: JSON.stringify({ messages: newMessages }),
+                body: JSON.stringify({
+                    messages: newMessages,
+                    conversation_id: currentConversationId || null
+                }),
             });
 
             if (!response.ok) {
@@ -188,7 +303,33 @@ export function ChatInterface() {
     };
 
     return (
-        <div className="flex flex-col h-full bg-black/95 text-white relative overflow-hidden">
+        <div
+            className="flex flex-col h-full bg-black/95 text-white relative overflow-hidden"
+            onDragEnter={handleDragEnter}
+            onDragLeave={handleDragLeave}
+            onDragOver={handleDragOver}
+            onDrop={handleDrop}
+        >
+            {/* Hidden file input for keyboard shortcut */}
+            <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleFileSelect}
+                accept=".pdf,.txt,.docx,.csv,.png,.jpg,.jpeg,.webp"
+            />
+
+            {/* Drag & Drop Overlay */}
+            <DropZoneOverlay isVisible={isDragging} />
+
+            {/* Upload Progress */}
+            <UploadProgress
+                isUploading={isUploading}
+                progress={uploadProgress}
+                fileName={uploadFileName}
+                status={uploadStatus}
+            />
+
             {/* [NEW] Background Dotted Surface */}
             <div className="absolute inset-0 z-0 pointer-events-none opacity-20">
                 <DottedSurface className="h-full w-full" />
@@ -208,7 +349,42 @@ export function ChatInterface() {
                         </div>
                     )}
                 </div>
-                {messages.length > 0 && <span className="text-xs text-zinc-600 bg-white/5 px-2 py-0.5 rounded-full border border-white/5">RAG Active</span>}
+                <div className="flex items-center gap-2">
+                    {messages.length > 0 && (
+                        <>
+                            <span className="text-xs text-zinc-600 bg-white/5 px-2 py-0.5 rounded-full border border-white/5">RAG Active</span>
+                            {/* Export Menu */}
+                            <div className="relative">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-zinc-400 hover:text-white"
+                                    onClick={() => setShowExportMenu(!showExportMenu)}
+                                >
+                                    <MoreVertical className="w-4 h-4" />
+                                </Button>
+                                {showExportMenu && (
+                                    <div className="absolute right-0 top-10 bg-black/90 border border-white/10 rounded-lg shadow-xl py-1 min-w-[160px] z-50">
+                                        <button
+                                            onClick={handleExportMarkdown}
+                                            className="w-full px-4 py-2 text-left text-sm text-zinc-300 hover:bg-white/10 flex items-center gap-2"
+                                        >
+                                            <Download className="w-4 h-4" />
+                                            Export Markdown
+                                        </button>
+                                        <button
+                                            onClick={handleExportPDF}
+                                            className="w-full px-4 py-2 text-left text-sm text-zinc-300 hover:bg-white/10 flex items-center gap-2"
+                                        >
+                                            <Download className="w-4 h-4" />
+                                            Export PDF
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </>
+                    )}
+                </div>
             </div>
 
             {/* Messages */}
@@ -333,11 +509,12 @@ export function ChatInterface() {
                     <div className="absolute -inset-0.5 bg-gradient-to-r from-white/10 to-transparent rounded-2xl blur opacity-20 group-hover:opacity-40 transition duration-500"></div>
 
                     <form onSubmit={handleSubmit} className="relative">
-                        <Input
+                        <input
+                            ref={inputRef}
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            placeholder="Ask Vrain about your notes..."
-                            className="bg-black/60 border-white/10 text-white pl-6 pr-14 py-7 rounded-xl focus-visible:ring-1 focus-visible:ring-white/20 transition-all font-light placeholder:text-zinc-500 backdrop-blur-xl shadow-2xl"
+                            placeholder="Ask Vrain about your notes... (Ctrl+K to focus)"
+                            className="w-full bg-black/60 border border-white/10 text-white pl-6 pr-14 py-4 rounded-xl focus:ring-1 focus:ring-white/20 focus:outline-none transition-all font-light placeholder:text-zinc-500 backdrop-blur-xl shadow-2xl"
                         />
                         <Button
                             type="submit"
@@ -349,8 +526,9 @@ export function ChatInterface() {
                         </Button>
                     </form>
                 </div>
-                <div className="text-center mt-3">
+                <div className="text-center mt-3 flex items-center justify-center gap-4">
                     <p className="text-[10px] text-zinc-600 font-medium tracking-wide">VRAIN // CONNECTED</p>
+                    <span className="text-[10px] text-zinc-700">Ctrl+U upload • Ctrl+N new chat</span>
                 </div>
             </div>
 

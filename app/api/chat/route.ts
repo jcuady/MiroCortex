@@ -7,7 +7,7 @@ export const maxDuration = 120;
 
 export async function POST(req: Request) {
     try {
-        const { messages: chatMessages } = await req.json();
+        const { messages: chatMessages, conversation_id } = await req.json();
         const lastMessage = chatMessages[chatMessages.length - 1];
 
         // 1. Auth & Supabase Setup
@@ -35,8 +35,11 @@ export async function POST(req: Request) {
 
         // 2. Embed User Query
         const { embedding } = await embed({
-            model: google.textEmbeddingModel('text-embedding-004'),
+            model: google.textEmbeddingModel('gemini-embedding-001'),
             value: lastMessage.content,
+            providerOptions: {
+                google: { outputDimensionality: 768 }, // Match database vector(768) schema
+            },
         });
 
         // 3. Retrieval (Dual RAG) - Enhanced for 10,000+ word documents
@@ -162,15 +165,19 @@ ${memoryText || 'No previous conversation.'}
                 await supabase.from('messages').insert({
                     user_id: user.id,
                     role: 'assistant',
-                    content: event.text
+                    content: event.text,
+                    conversation_id: conversation_id || null
                 });
 
                 // 8. Save Exchange to Memory (for Long Term RAG)
                 // We save the Q&A pair so we can retrieve it later
                 const interaction = `Q: ${lastMessage.content}\nA: ${event.text}`;
                 const { embedding: interactionEmbedding } = await embed({
-                    model: google.textEmbeddingModel('text-embedding-004'),
+                    model: google.textEmbeddingModel('gemini-embedding-001'),
                     value: interaction,
+                    providerOptions: {
+                        google: { outputDimensionality: 768 }, // Match database vector(768) schema
+                    },
                 });
 
                 await supabase.from('memory').insert({
@@ -208,13 +215,25 @@ export async function GET(req: Request) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return new Response('Unauthorized', { status: 401 });
 
-    const { data } = await supabase
+    // Get conversation_id from query params
+    const url = new URL(req.url);
+    const conversationId = url.searchParams.get('conversation_id');
+
+    // Build query
+    let query = supabase
         .from('messages')
         .select('*')
         .eq('user_id', user.id) // Secure filter
         .order('created_at', { ascending: true });
 
-    return new Response(JSON.stringify(data), {
+    // Filter by conversation if provided
+    if (conversationId) {
+        query = query.eq('conversation_id', conversationId);
+    }
+
+    const { data } = await query;
+
+    return new Response(JSON.stringify(data || []), {
         headers: { 'Content-Type': 'application/json' }
     });
 }

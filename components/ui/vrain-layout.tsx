@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { VrainNavbar } from "./vrain-navbar";
+import { MobileNav } from "@/components/mobile-nav";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 
@@ -170,13 +171,19 @@ export function VrainLayout({ children, className }: { children: React.ReactNode
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_transparent_0%,_black_100%)] opacity-80" />
             </div>
 
-            {/* Floating Nav */}
-            <VrainNavbar />
+            {/* Floating Nav - hidden on mobile */}
+            <div className="hidden md:block">
+                <VrainNavbar />
+            </div>
 
-            {/* Main Content */}
-            <main ref={containerRef} className="relative z-10 pt-32 pb-20 px-6 max-w-7xl mx-auto flex flex-col min-h-screen">
+            {/* Main Content - responsive padding */}
+            <main ref={containerRef} className="relative z-10 pt-20 md:pt-32 pb-24 md:pb-20 px-4 md:px-6 max-w-7xl mx-auto flex flex-col min-h-screen">
                 {children}
             </main>
+
+            {/* Mobile Bottom Navigation */}
+            <MobileNav />
         </div>
     );
 }
+

@@ -2,7 +2,9 @@
 
 import { useState, useRef } from 'react';
 import { AuthModal } from "@/components/auth-modal";
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { useBrain } from '@/lib/brain-context';
+import { useConversations } from '@/lib/hooks/useConversations';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Brain,
@@ -18,7 +20,9 @@ import {
     FileText,
     Image as ImageIcon,
     LogOut,
-    MessageSquare
+    MessageSquare,
+    Trash2,
+    Plus
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -30,11 +34,15 @@ import { usePathname } from 'next/navigation';
 import { NeuralLoadIndicator } from '@/components/neural-load-indicator';
 
 export function Sidebar() {
-    const { documents, memorySimulationEnabled, toggleMemorySimulation, uploadFile, isUploading, addMessage, session, clearChat } = useBrain();
+    const { documents, memorySimulationEnabled, toggleMemorySimulation, uploadFile, isUploading, addMessage, session, clearChat, currentConversationId, setCurrentConversationId } = useBrain();
     const [isOpen, setIsOpen] = useState(false);
     const [isAuthModalOpen, setAuthModalOpen] = useState(false);
     const pathname = usePathname();
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    // Get user ID for conversations
+    const userId = session?.user?.id;
+    const { conversations, createConversation, deleteConversation, loadConversation, formatRelativeTime, isLoading: conversationsLoading } = useConversations(userId);
 
     // Check if user is authenticated (not anonymous/guest)
     const isAuthenticated = session && !session.user?.is_anonymous;
@@ -127,19 +135,22 @@ export function Sidebar() {
                         className="w-64 border-r border-white/5 h-screen bg-black/50 backdrop-blur-xl flex flex-col fixed left-0 top-0 z-40 hidden md:flex shadow-2xl shadow-black/50"
                     >
                         {/* Header */}
-                        <div className="p-6 flex items-center gap-3 border-b border-white/5 bg-white/[0.02]">
-                            <div className="relative">
-                                <Brain className="w-8 h-8 text-white relative z-10" />
-                                {memorySimulationEnabled && (
-                                    <motion.div
-                                        layoutId="brain-glow"
-                                        className="absolute inset-0 bg-cyan-500/50 blur-lg rounded-full z-0"
-                                        animate={{ opacity: [0.5, 1, 0.5] }}
-                                        transition={{ duration: 2, repeat: Infinity }}
-                                    />
-                                )}
+                        <div className="p-6 flex items-center justify-between border-b border-white/5 bg-white/[0.02]">
+                            <div className="flex items-center gap-3">
+                                <div className="relative">
+                                    <Brain className="w-8 h-8 text-white relative z-10" />
+                                    {memorySimulationEnabled && (
+                                        <motion.div
+                                            layoutId="brain-glow"
+                                            className="absolute inset-0 bg-cyan-500/50 blur-lg rounded-full z-0"
+                                            animate={{ opacity: [0.5, 1, 0.5] }}
+                                            transition={{ duration: 2, repeat: Infinity }}
+                                        />
+                                    )}
+                                </div>
+                                <span className="font-bold text-xl tracking-tight text-white">VRAIN</span>
                             </div>
-                            <span className="font-bold text-xl tracking-tight text-white">VRAIN</span>
+                            <ThemeToggle />
                         </div>
 
                         <nav className="flex-1 flex flex-col">
@@ -161,35 +172,66 @@ export function Sidebar() {
                                             Recent Chats
                                         </h3>
                                         <button
-                                            onClick={clearChat}
-                                            className="text-xs text-zinc-600 hover:text-zinc-400 transition-colors"
+                                            onClick={async () => {
+                                                const id = await createConversation();
+                                                if (id) {
+                                                    setCurrentConversationId(id);
+                                                    clearChat();
+                                                }
+                                            }}
+                                            className="text-xs text-zinc-600 hover:text-zinc-400 transition-colors flex items-center gap-1"
                                             title="New Chat"
                                         >
-                                            <MessageSquare className="w-3 h-3" />
+                                            <Plus className="w-3 h-3" />
                                         </button>
                                     </div>
-                                    <div className="space-y-1">
-                                        {[
-                                            { id: '1', title: 'Current Session', time: 'Now' },
-                                            { id: '2', title: 'Super App Monetization', time: '2h ago' },
-                                            { id: '3', title: 'Previous Discussion', time: 'Yesterday' }
-                                        ].map((chat) => (
-                                            <button
-                                                key={chat.id}
-                                                className="w-full text-left px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-white hover:bg-white/5 transition-all group"
-                                                onClick={() => {
-                                                    console.log('Load chat:', chat.id);
-                                                    // TODO: Load chat history
-                                                }}
-                                            >
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="truncate flex-1 text-xs">{chat.title}</span>
-                                                    <span className="text-xs text-zinc-600 group-hover:text-zinc-500 shrink-0">
-                                                        {chat.time}
-                                                    </span>
+                                    <div className="space-y-1 max-h-48 overflow-y-auto">
+                                        {conversationsLoading ? (
+                                            <div className="flex items-center justify-center py-2">
+                                                <Loader2 className="w-4 h-4 animate-spin text-zinc-500" />
+                                            </div>
+                                        ) : conversations.length === 0 ? (
+                                            <div className="px-3 py-2 text-xs text-zinc-600 italic">
+                                                No conversations yet
+                                            </div>
+                                        ) : (
+                                            conversations.map((conv) => (
+                                                <div
+                                                    key={conv.id}
+                                                    className={cn(
+                                                        "w-full text-left px-3 py-2 rounded-lg text-sm transition-all group flex items-center justify-between gap-2",
+                                                        currentConversationId === conv.id
+                                                            ? "bg-white/10 text-white"
+                                                            : "text-zinc-400 hover:text-white hover:bg-white/5"
+                                                    )}
+                                                >
+                                                    <button
+                                                        onClick={() => {
+                                                            setCurrentConversationId(conv.id);
+                                                            loadConversation(conv.id);
+                                                        }}
+                                                        className="flex-1 text-left truncate"
+                                                    >
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="truncate flex-1 text-xs">{conv.title}</span>
+                                                            <span className="text-xs text-zinc-600 group-hover:text-zinc-500 shrink-0">
+                                                                {formatRelativeTime(conv.updated_at)}
+                                                            </span>
+                                                        </div>
+                                                    </button>
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            deleteConversation(conv.id);
+                                                        }}
+                                                        className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 transition-all"
+                                                        title="Delete conversation"
+                                                    >
+                                                        <Trash2 className="w-3 h-3" />
+                                                    </button>
                                                 </div>
-                                            </button>
-                                        ))}
+                                            ))
+                                        )}
                                     </div>
                                 </div>
                             )}
@@ -249,45 +291,7 @@ export function Sidebar() {
                             </div>
                         </div>
 
-                        {/* Recent Chats */}
-                        {session && !session.user?.is_anonymous && (
-                            <div className="px-4 mb-4">
-                                <div className="flex items-center justify-between mb-3">
-                                    <h3 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                                        Recent Chats
-                                    </h3>
-                                    <button
-                                        onClick={clearChat}
-                                        className="text-xs text-zinc-600 hover:text-zinc-400 transition-colors"
-                                        title="New Chat"
-                                    >
-                                        <MessageSquare className="w-3 h-3" />
-                                    </button>
-                                </div>
-                                <div className="space-y-1">
-                                    {[
-                                        { id: '1', title: 'Current Session', time: 'Now' },
-                                        { id: '2', title: 'Super App Monetization', time: '2h ago' },
-                                        { id: '3', title: 'Previous Discussion', time: 'Yesterday' }
-                                    ].map((chat) => (
-                                        <button
-                                            key={chat.id}
-                                            className="w-full text-left px-3 py-2 rounded-lg text-sm text-zinc-400 hover:text-white hover:bg-white/5 transition-all group"
-                                            onClick={() => {
-                                                console.log('Load chat:', chat.id);
-                                            }}
-                                        >
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="truncate flex-1 text-xs">{chat.title}</span>
-                                                <span className="text-xs text-zinc-600 group-hover:text-zinc-500 shrink-0">
-                                                    {chat.time}
-                                                </span>
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
+
 
                         {/* Actions at bottom */}
                         <div className="mt-auto px-4 pb-4 space-y-3 border-t border-white/5 pt-4">

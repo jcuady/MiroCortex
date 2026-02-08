@@ -146,8 +146,11 @@ export async function POST(req: NextRequest) {
 
         // Embed all chunks
         const { embeddings } = await embedMany({
-            model: google.textEmbeddingModel('text-embedding-004'),
+            model: google.textEmbeddingModel('gemini-embedding-001'),
             values: chunks,
+            providerOptions: {
+                google: { outputDimensionality: 768 }, // Match database vector(768) schema
+            },
         });
 
         // 5. Chunks Insertion (Vectors)

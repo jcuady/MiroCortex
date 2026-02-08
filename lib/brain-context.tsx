@@ -13,12 +13,18 @@ interface BrainContextType {
     toggleMemorySimulation: () => void;
     addDocument: (doc: Source) => void;
     isUploading: boolean;
+    uploadProgress: number;
+    uploadStatus: 'idle' | 'uploading' | 'processing' | 'complete' | 'error';
+    uploadFileName: string;
     uploadFile: (file: File) => Promise<any>;
-    addMessage: (msg: any) => void; // Placeholder to sync with local chat state if needed
-    session: any; // Using any for simplicity with Supabase session type for now
+    addMessage: (msg: any) => void;
+    session: any;
     refreshChat: () => void;
     refreshChatTrigger: number;
-    clearChat: () => void; // New function to clear chat
+    clearChat: () => void;
+    // Conversation support
+    currentConversationId: string | null;
+    setCurrentConversationId: (id: string | null) => void;
 }
 
 const BrainContext = createContext<BrainContextType | undefined>(undefined);
@@ -26,10 +32,14 @@ const BrainContext = createContext<BrainContextType | undefined>(undefined);
 export function BrainProvider({ children }: { children: ReactNode }) {
     const [documents, setDocuments] = useState<Source[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
-    const [memorySimulationEnabled, setMemorySimulationEnabled] = useState(true); // Active by default
+    const [memorySimulationEnabled, setMemorySimulationEnabled] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'processing' | 'complete' | 'error'>('idle');
+    const [uploadFileName, setUploadFileName] = useState('');
     const [refreshChatTrigger, setRefreshChatTrigger] = useState(0);
     const [session, setSession] = useState<Session | null>(null);
+    const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
 
     // Initial Fetch & Session Check (NO anonymous auth creation)
     React.useEffect(() => {
@@ -38,7 +48,19 @@ export function BrainProvider({ children }: { children: ReactNode }) {
                 const supabase = createClient();
 
                 // 1. Check for existing authenticated session only
-                const { data: { session: existingSession } } = await supabase.auth.getSession();
+                const { data: { session: existingSession }, error: sessionError } = await supabase.auth.getSession();
+
+                // Handle invalid/expired session errors gracefully
+                if (sessionError) {
+                    console.warn("⚠️ Session error:", sessionError.message);
+                    // Clear any stale auth data
+                    if (typeof window !== 'undefined') {
+                        localStorage.removeItem('sb-umgfmfsfuqzdonliupqu-auth-token');
+                    }
+                    await supabase.auth.signOut();
+                    console.log("👤 Cleared invalid session - Guest mode active");
+                    return;
+                }
 
                 if (existingSession) {
                     console.log("✅ Authenticated user session found");
@@ -65,8 +87,17 @@ export function BrainProvider({ children }: { children: ReactNode }) {
                     // Guests can use the app without any session
                     // Auth will be required when they hit limits or want to upload
                 }
-            } catch (error) {
-                console.error("Init error:", error);
+            } catch (error: any) {
+                console.error("Init error:", error?.message || error);
+                // If it's an auth-related error, clear the session
+                if (error?.message?.includes('refresh_token') || error?.message?.includes('Refresh Token')) {
+                    const supabase = createClient();
+                    await supabase.auth.signOut();
+                    if (typeof window !== 'undefined') {
+                        localStorage.removeItem('sb-umgfmfsfuqzdonliupqu-auth-token');
+                    }
+                    console.log("👤 Cleared invalid session - Guest mode active");
+                }
             }
         };
         initBrain();
@@ -95,6 +126,9 @@ export function BrainProvider({ children }: { children: ReactNode }) {
 
     const uploadFile = async (file: File) => {
         setIsUploading(true);
+        setUploadProgress(0);
+        setUploadStatus('uploading');
+        setUploadFileName(file.name);
 
         try {
             // Check if user is authenticated
@@ -102,40 +136,90 @@ export function BrainProvider({ children }: { children: ReactNode }) {
             const { data: { session: currentSession } } = await supabase.auth.getSession();
 
             if (!currentSession) {
-                // Guest user trying to upload - require signup
                 throw new Error("Please sign in to upload documents");
             }
 
             const formData = new FormData();
             formData.append('file', file);
 
-            const headers: HeadersInit = {};
+            // Use XMLHttpRequest for progress tracking
+            const result = await new Promise<any>((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
 
-            // Add auth token
-            if (currentSession?.access_token) {
-                headers['Authorization'] = `Bearer ${currentSession.access_token}`;
-            }
+                xhr.upload.addEventListener('progress', (event) => {
+                    if (event.lengthComputable) {
+                        const percent = Math.round((event.loaded / event.total) * 50); // 0-50% for upload
+                        setUploadProgress(percent);
+                    }
+                });
 
-            const response = await fetch('/api/upload', {
-                method: 'POST',
-                body: formData,
-                headers
+                xhr.addEventListener('load', () => {
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        setUploadProgress(50);
+                        setUploadStatus('processing');
+                        // Simulate processing progress
+                        let progress = 50;
+                        const interval = setInterval(() => {
+                            progress += 10;
+                            if (progress >= 90) {
+                                clearInterval(interval);
+                                setUploadProgress(90);
+                            } else {
+                                setUploadProgress(progress);
+                            }
+                        }, 200);
+
+                        try {
+                            const data = JSON.parse(xhr.responseText);
+                            clearInterval(interval);
+                            setUploadProgress(100);
+                            setUploadStatus('complete');
+                            resolve(data);
+                        } catch (e) {
+                            clearInterval(interval);
+                            reject(new Error('Invalid response'));
+                        }
+                    } else {
+                        try {
+                            const errorData = JSON.parse(xhr.responseText);
+                            reject(new Error(errorData.error || 'Upload failed'));
+                        } catch {
+                            reject(new Error(`Upload failed: ${xhr.status}`));
+                        }
+                    }
+                });
+
+                xhr.addEventListener('error', () => reject(new Error('Network error')));
+                xhr.addEventListener('abort', () => reject(new Error('Upload cancelled')));
+
+                xhr.open('POST', '/api/upload');
+                if (currentSession?.access_token) {
+                    xhr.setRequestHeader('Authorization', `Bearer ${currentSession.access_token}`);
+                }
+                xhr.send(formData);
             });
 
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({ error: 'Upload failed' }));
-                throw new Error(errorData.error || `Upload failed: ${response.status}`);
-            }
-
-            const newDoc: Source = await response.json();
+            const newDoc: Source = result;
             addDocument(newDoc);
-            refreshChat(); // Trigger updates
-            return newDoc; // Return for usage in components
+            refreshChat();
+
+            // Auto-hide progress after 2 seconds
+            setTimeout(() => {
+                setIsUploading(false);
+                setUploadStatus('idle');
+                setUploadProgress(0);
+            }, 2000);
+
+            return newDoc;
         } catch (error) {
             console.error('File upload error:', error);
+            setUploadStatus('error');
+            setTimeout(() => {
+                setIsUploading(false);
+                setUploadStatus('idle');
+                setUploadProgress(0);
+            }, 3000);
             throw error;
-        } finally {
-            setIsUploading(false);
         }
     };
 
@@ -166,12 +250,17 @@ export function BrainProvider({ children }: { children: ReactNode }) {
             toggleMemorySimulation,
             addDocument,
             isUploading,
+            uploadProgress,
+            uploadStatus,
+            uploadFileName,
             uploadFile,
             addMessage,
             session,
             refreshChat,
             refreshChatTrigger,
-            clearChat
+            clearChat,
+            currentConversationId,
+            setCurrentConversationId
         }}>
             {children}
         </BrainContext.Provider>
