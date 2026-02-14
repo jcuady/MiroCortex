@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle2, ArrowRight, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DottedSurface } from '@/components/ui/dotted-surface';
-import { VrainNavbar } from '@/components/ui/vrain-navbar';
+import { MiroCortexNavbar } from '@/components/ui/mirocortex-navbar';
 
 export default function WelcomePage() {
     const router = useRouter();
@@ -49,7 +49,7 @@ export default function WelcomePage() {
             </div>
 
             {/* Navbar */}
-            <VrainNavbar />
+            <MiroCortexNavbar />
 
             {/* Content */}
             <div className="relative z-10 flex items-center justify-center min-h-screen px-4">
@@ -80,7 +80,7 @@ export default function WelcomePage() {
                         className="space-y-4 mb-12"
                     >
                         <h1 className="text-5xl sm:text-6xl font-black tracking-tight">
-                            Welcome to <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-zinc-400">VRAIN</span>
+                            Welcome to <span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-zinc-400">MiroCortex</span>
                         </h1>
                         <p className="text-xl text-zinc-400 font-light">
                             {userName ? `Hey ${userName}! ` : ''}Your account is verified and ready to go.

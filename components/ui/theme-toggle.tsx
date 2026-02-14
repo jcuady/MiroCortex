@@ -1,33 +1,22 @@
-"use client";
-
-import { useState, useEffect } from 'react';
+import { useTheme } from "next-themes";
 import { Moon, Sun } from 'lucide-react';
 import { motion } from 'framer-motion';
-
-type Theme = 'dark' | 'light';
+import { useState, useEffect } from 'react';
 
 export function ThemeToggle() {
-    const [theme, setTheme] = useState<Theme>('dark');
+    const { theme, setTheme } = useTheme();
+    const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
-        // Load theme from localStorage
-        const stored = localStorage.getItem('vrain-theme') as Theme;
-        if (stored) {
-            setTheme(stored);
-            applyTheme(stored);
-        }
+        setMounted(true);
     }, []);
 
-    const applyTheme = (newTheme: Theme) => {
-        document.documentElement.classList.remove('light', 'dark');
-        document.documentElement.classList.add(newTheme);
-    };
+    if (!mounted) {
+        return <div className="p-2 w-8 h-8" />; // Placeholder to avoid hydration mismatch
+    }
 
     const toggleTheme = () => {
-        const newTheme = theme === 'dark' ? 'light' : 'dark';
-        setTheme(newTheme);
-        localStorage.setItem('vrain-theme', newTheme);
-        applyTheme(newTheme);
+        setTheme(theme === 'dark' ? 'light' : 'dark');
     };
 
     return (

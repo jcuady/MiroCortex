@@ -29,7 +29,7 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
                         Create your Second Brain
                     </DialogTitle>
                     <DialogDescription className="text-center text-zinc-400">
-                        You've reached the free guest limit. Sign up to continue building your personal Vrain and unlock unlimited memory.
+                        You've reached the free guest limit. Sign up to continue building your personal MiroCortex and unlock unlimited memory.
                     </DialogDescription>
                 </DialogHeader>
 

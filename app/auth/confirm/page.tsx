@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
-import { VrainNavbar } from '@/components/ui/vrain-navbar';
+import { MiroCortexNavbar } from '@/components/ui/mirocortex-navbar';
 import { DottedSurface } from '@/components/ui/dotted-surface';
 import { Loader2 } from 'lucide-react';
 
@@ -102,7 +102,7 @@ export default function AuthConfirmPage() {
 
             {/* Content */}
             <div className="relative z-10 flex flex-col flex-1">
-                <VrainNavbar />
+                <MiroCortexNavbar />
 
                 <div className="flex flex-1 flex-col items-center justify-center min-h-[80vh]">
                     <div className="flex flex-col items-center gap-6 p-8 bg-black/40 backdrop-blur-xl rounded-2xl border border-white/10">

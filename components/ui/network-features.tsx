@@ -11,7 +11,7 @@ export function NetworkFeatures() {
                         Protocol Architecture
                     </h2>
                     <p className="text-zinc-400 font-light">
-                        The Vrain Network is built on a decentralized mesh of autonomous nodes, designed for infinite scalability and zero-trust security.
+                        The MiroCortex Network is built on a decentralized mesh of autonomous nodes, designed for infinite scalability and zero-trust security.
                     </p>
                 </div>
 

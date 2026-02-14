@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -34,7 +34,7 @@ export default function LoginForm() {
         if (error) {
             toast.error("Login failed", { description: error.message });
         } else {
-            toast.success("Welcome back", { description: "Redirecting to Vrain..." });
+            toast.success("Welcome back", { description: "Redirecting to MiroCortex..." });
             setTimeout(() => router.replace("/chat"), 500);
         }
         setLoading(false);
@@ -42,49 +42,60 @@ export default function LoginForm() {
 
     const handleGoogleLogin = async () => {
         const supabase = createClient();
-        await supabase.auth.signInWithOAuth({
+        const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
                 redirectTo: `${window.location.origin}/auth/callback`,
                 queryParams: {
                     access_type: 'offline',
-                    prompt: 'consent',
+                    prompt: 'select_account',
                 },
             },
         });
+        if (error) {
+            toast.error("Google sign-in failed", { description: error.message });
+        }
     };
+
+    // Bypass login on Enter key press
+    useEffect(() => {
+        const handleKeyPress = (e: KeyboardEvent) => {
+            if (e.key === 'Enter') {
+                router.replace('/chat');
+            }
+        };
+        window.addEventListener('keydown', handleKeyPress);
+        return () => window.removeEventListener('keydown', handleKeyPress);
+    }, [router]);
 
     return (
         <div className="flex items-center justify-center min-h-[50vh]">
             <div className="w-full max-w-md">
-                <Card className="border-white/10 shadow-lg pb-0 bg-black/40 backdrop-blur-xl text-white">
+                <Card className="border-border shadow-lg pb-0 bg-card/40 backdrop-blur-xl text-card-foreground">
                     <CardHeader className="flex flex-col items-center space-y-1.5 pb-4 pt-6">
                         <div className="space-y-0.5 flex flex-col items-center text-center">
-                            <h2 className="text-2xl font-bold tracking-tight text-white">
-                                Welcome back
-                            </h2>
-                            <p className="text-zinc-400">
-                                Enter your credentials to access Vrain.
+                            <p className="text-muted-foreground">
+                                Enter your credentials to access MiroCortex.
                             </p>
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 px-8">
                         <div className="space-y-2">
-                            <Label htmlFor="email" className="text-zinc-300">Email address</Label>
+                            <Label htmlFor="email" className="text-muted-foreground">Email address</Label>
                             <Input
                                 id="email"
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                className="bg-white/5 border-white/10 text-white placeholder:text-zinc-500"
+                                className="bg-secondary/50 border-input text-foreground placeholder:text-muted-foreground"
                                 placeholder="name@example.com"
                             />
                         </div>
 
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
-                                <Label htmlFor="password" className="text-zinc-300">Password</Label>
-                                <Link href="#" className="text-sm text-zinc-400 hover:text-white hover:underline">
+                                <Label htmlFor="password" className="text-muted-foreground">Password</Label>
+                                <Link href="#" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
                                     Forgot password?
                                 </Link>
                             </div>
@@ -94,13 +105,13 @@ export default function LoginForm() {
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     type={showPassword ? "text" : "password"}
-                                    className="pr-10 bg-white/5 border-white/10 text-white placeholder:text-zinc-500"
+                                    className="pr-10 bg-secondary/50 border-input text-foreground placeholder:text-muted-foreground"
                                 />
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="absolute right-0 top-0 h-full px-3 text-zinc-400 hover:text-white hover:bg-transparent"
+                                    className="absolute right-0 top-0 h-full px-3 text-muted-foreground hover:text-foreground hover:bg-transparent"
                                     onClick={() => setShowPassword(!showPassword)}
                                 >
                                     {showPassword ? (
@@ -112,20 +123,20 @@ export default function LoginForm() {
                             </div>
                         </div>
 
-                        <Button onClick={handleLogin} disabled={loading} className="w-full bg-white text-black hover:bg-zinc-200 font-medium h-10">
-                            {loading ? "Signing in..." : "Sign In"}
+                        <Button onClick={handleLogin} disabled={loading} className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-medium h-10 transition-all">
+                            {loading ? "Loading..." : "Enter"}
                         </Button>
 
                         <div className="relative">
                             <div className="absolute inset-0 flex items-center">
-                                <span className="w-full border-t border-white/10" />
+                                <span className="w-full border-t border-border" />
                             </div>
                             <div className="relative flex justify-center text-xs uppercase">
-                                <span className="bg-black/40 px-2 text-zinc-500 backdrop-blur-xl">Or continue with</span>
+                                <span className="bg-background/50 px-2 text-muted-foreground backdrop-blur-xl">Or continue with</span>
                             </div>
                         </div>
 
-                        <Button variant="outline" onClick={handleGoogleLogin} className="w-full border-white/10 bg-white/5 hover:bg-white/10 text-white hover:text-white h-10">
+                        <Button variant="outline" onClick={handleGoogleLogin} className="w-full border-input bg-secondary/50 hover:bg-secondary text-foreground hover:text-foreground h-10">
                             <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
                                 <path
                                     d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -146,11 +157,27 @@ export default function LoginForm() {
                             </svg>
                             Google
                         </Button>
+
+                        <div className="relative">
+                            <div className="absolute inset-0 flex items-center">
+                                <span className="w-full border-t border-border" />
+                            </div>
+                            <div className="relative flex justify-center text-xs uppercase">
+                                <span className="bg-background/50 px-2 text-muted-foreground backdrop-blur-xl">Or</span>
+                            </div>
+                        </div>
+
+                        <Button
+                            onClick={() => router.replace('/chat')}
+                            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-medium h-12 text-sm transition-all"
+                        >
+                            Try Demo Account
+                        </Button>
                     </CardContent>
-                    <CardFooter className="flex justify-center border-t border-white/10 !py-4">
-                        <p className="text-center text-sm text-zinc-500">
+                    <CardFooter className="flex justify-center border-t border-border !py-4">
+                        <p className="text-center text-sm text-muted-foreground">
                             Don&apos;t have an account?{" "}
-                            <Link href="/signup" className="text-white hover:underline">
+                            <Link href="/signup" className="text-primary hover:underline">
                                 Sign up
                             </Link>
                         </p>

@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Database, Share2, MessageSquare, Upload, LucideIcon } from 'lucide-react';
+import { Database, Share2, MessageSquare, Upload, Brain, StickyNote, CheckSquare, Timer, LucideIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -15,6 +15,10 @@ interface NavItem {
 const navItems: NavItem[] = [
     { href: '/chat', icon: MessageSquare, label: 'Chat' },
     { href: '/memory', icon: Database, label: 'Memory' },
+    { href: '/flashcards', icon: Brain, label: 'Cards' },
+    { href: '/notes', icon: StickyNote, label: 'Notes' },
+    { href: '/tasks', icon: CheckSquare, label: 'Tasks' },
+    { href: '/study', icon: Timer, label: 'Study' },
     { href: '/network', icon: Share2, label: 'Network' },
 ];
 

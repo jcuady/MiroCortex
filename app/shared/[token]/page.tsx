@@ -94,7 +94,7 @@ export default function SharedPage() {
                     </p>
                     <Link href="/">
                         <Button variant="outline" className="border-white/20 text-white">
-                            Go to VrainAI
+                            Go to MiroCortex
                         </Button>
                     </Link>
                 </motion.div>
@@ -180,8 +180,8 @@ export default function SharedPage() {
                                 >
                                     <div
                                         className={`max-w-[80%] p-4 rounded-2xl ${msg.role === 'user'
-                                                ? 'bg-cyan-500/20 text-white'
-                                                : 'bg-zinc-800/50 text-zinc-200'
+                                            ? 'bg-cyan-500/20 text-white'
+                                            : 'bg-zinc-800/50 text-zinc-200'
                                             }`}
                                     >
                                         <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
@@ -204,7 +204,7 @@ export default function SharedPage() {
                 >
                     <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 rounded-full text-xs text-zinc-400 mb-4">
                         <Share2 className="w-3 h-3" />
-                        Shared via VrainAI
+                        Shared via MiroCortex
                     </div>
                     <h2 className="text-lg font-light text-white mb-2">
                         Build your own Second Brain

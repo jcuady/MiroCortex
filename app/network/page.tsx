@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from 'react';
-import { VrainLayout } from "@/components/ui/vrain-layout";
+import { MiroCortexLayout } from "@/components/ui/mirocortex-layout";
 import { KnowledgeGraph } from "@/components/knowledge-graph";
 import { DocumentViewer } from "@/components/document-viewer";
 import { useKnowledgeGraph, GraphNode } from "@/lib/hooks/useKnowledgeGraph";
@@ -29,7 +29,7 @@ export default function NetworkPage() {
     };
 
     return (
-        <VrainLayout>
+        <MiroCortexLayout>
             <div className="flex flex-col min-h-screen w-full bg-black">
 
                 {/* Header */}
@@ -164,6 +164,6 @@ export default function NetworkPage() {
                 isOpen={isViewerOpen}
                 onClose={() => setIsViewerOpen(false)}
             />
-        </VrainLayout>
+        </MiroCortexLayout>
     );
 }

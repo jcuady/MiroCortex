@@ -16,21 +16,23 @@ export async function POST(req: Request) {
             return new Response(JSON.stringify({ error: "Google API Key missing" }), { status: 500 });
         }
 
+        // Use service role key for demo mode (bypasses RLS)
         const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-            {
-                global: {
-                    headers: {
-                        Authorization: req.headers.get('Authorization') || '',
-                    },
-                },
-            }
+            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         );
 
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-            return new Response('Unauthorized', { status: 401 });
+        // Try to get user from auth header, fall back to demo user
+        let userId = 'demo-user';
+        const authHeader = req.headers.get('Authorization');
+        if (authHeader) {
+            const authSupabase = createClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+                { global: { headers: { Authorization: authHeader } } }
+            );
+            const { data: { user } } = await authSupabase.auth.getUser();
+            if (user) userId = user.id;
         }
 
         // 2. Embed User Query
@@ -89,7 +91,7 @@ ${chunk.content}
 
         // 5. Save *User* Message to DB (Messages for UI)
         await supabase.from('messages').insert({
-            user_id: user.id,
+            user_id: userId,
             role: 'user',
             content: lastMessage.content
         });
@@ -97,7 +99,7 @@ ${chunk.content}
         // 6. Generate Response with Enhanced Instructions for Study & Recall
         const response = streamText({
             model: google('models/gemini-flash-latest'),
-            system: `You are Vrain, an intelligent second brain assistant specialized in helping users study, recall, and deeply understand their documents.
+            system: `You are MiroCortex, an intelligent second brain assistant specialized in helping users study, recall, and deeply understand their documents.
 
 🎯 CORE MISSION:
 - Analyze documents comprehensively (handle 10,000+ words easily)
@@ -163,7 +165,7 @@ ${memoryText || 'No previous conversation.'}
             onFinish: async (event) => {
                 // 7. Save *AI* Response to DB (Messages for UI)
                 await supabase.from('messages').insert({
-                    user_id: user.id,
+                    user_id: userId,
                     role: 'assistant',
                     content: event.text,
                     conversation_id: conversation_id || null
@@ -181,8 +183,8 @@ ${memoryText || 'No previous conversation.'}
                 });
 
                 await supabase.from('memory').insert({
-                    user_id: user.id,
-                    role: 'system', // Store as system or abstract combined
+                    user_id: userId,
+                    role: 'system',
                     content: interaction,
                     embedding: interactionEmbedding,
                     metadata: { type: 'conversation_turn' }
@@ -199,34 +201,34 @@ ${memoryText || 'No previous conversation.'}
 }
 
 export async function GET(req: Request) {
-    // Auth-aware GET for history
+    // Use service role for demo mode (bypasses RLS)
     const supabase = createClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-            global: {
-                headers: {
-                    Authorization: req.headers.get('Authorization') || '',
-                },
-            },
-        }
+        process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     );
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return new Response('Unauthorized', { status: 401 });
+    // Try to get user, fall back to demo-user
+    let userId = 'demo-user';
+    const authHeader = req.headers.get('Authorization');
+    if (authHeader) {
+        const authSupabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            { global: { headers: { Authorization: authHeader } } }
+        );
+        const { data: { user } } = await authSupabase.auth.getUser();
+        if (user) userId = user.id;
+    }
 
-    // Get conversation_id from query params
     const url = new URL(req.url);
     const conversationId = url.searchParams.get('conversation_id');
 
-    // Build query
     let query = supabase
         .from('messages')
         .select('*')
-        .eq('user_id', user.id) // Secure filter
+        .eq('user_id', userId)
         .order('created_at', { ascending: true });
 
-    // Filter by conversation if provided
     if (conversationId) {
         query = query.eq('conversation_id', conversationId);
     }

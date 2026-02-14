@@ -19,7 +19,8 @@ export function useConversations(userId: string | undefined) {
 
     // Fetch all conversations for the user
     const fetchConversations = useCallback(async () => {
-        if (!userId) {
+        // Skip DB queries for demo/invalid user IDs
+        if (!userId || userId === 'demo-user') {
             setConversations([]);
             return;
         }

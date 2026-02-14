@@ -7,8 +7,12 @@ import { Toaster } from "@/components/ui/sonner";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "VRAIN - Be Your Virtual Brain",
-  description: "Personal Knowledge AI",
+  title: "MiroCortex - Your AI-Powered Second Brain",
+  description: "Transform your knowledge into insight with MiroCortex",
+  icons: {
+    icon: '/logo/mirocortex.png',
+    apple: '/logo/mirocortex.png',
+  },
 };
 
 export default function RootLayout({
@@ -17,8 +21,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className={inter.className} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
+      <body className={inter.className} style={{ fontFamily: "'Segoe UI', " + inter.style.fontFamily + ", system-ui, sans-serif" }} suppressHydrationWarning>
         <Providers>
           {children}
           <Toaster theme="dark" position="bottom-right" />

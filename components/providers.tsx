@@ -3,10 +3,14 @@
 import React from 'react';
 import { BrainProvider } from '@/lib/brain-context';
 
+import { ThemeProvider as NextThemesProvider } from "next-themes";
+
 export function Providers({ children }: { children: React.ReactNode }) {
     return (
-        <BrainProvider>
-            {children}
-        </BrainProvider>
+        <NextThemesProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+            <BrainProvider>
+                {children}
+            </BrainProvider>
+        </NextThemesProvider>
     );
 }

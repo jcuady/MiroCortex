@@ -5,63 +5,57 @@ import { generateText, embed, embedMany } from 'ai';
 import { recursiveCharacterTextSplitter } from '@/lib/chunking';
 const PDFParser = require('pdf2json');
 
-// Initialize per-request to respect Auth headers if we wanted to use createServerClient,
-// but for now we'll use the headers trick or just rely on standard client with RLS if we pass the token.
-// Actually, for API routes, we should construct the client using the request headers to propagate user auth.
-// However, since we are using `signInAnonymously` on client, the cookie/header dance is automatic if we use the helper.
-// But we are using `supabase-js` directly. 
-// For simplicity in this codebase, we will trust the `supabase` client with the ANON key and RLS checks `auth.uid()`.
-// Since we are in an API route, `auth.uid()` works if we pass the Authorization header to the supabase client.
-// To keep it simple for this MVP, we will instantiate a new client using the request headers.
+// Extend timeout for large file processing (Vercel Pro: up to 300s, Hobby: 60s)
+export const maxDuration = 60;
 
 interface AppUser {
     id: string;
     email?: string;
 }
 
+// Batch size for embedding API calls — prevents timeouts with large documents
+const EMBEDDING_BATCH_SIZE = 20;
+
+async function batchEmbed(chunks: string[]): Promise<number[][]> {
+    const allEmbeddings: number[][] = [];
+
+    for (let i = 0; i < chunks.length; i += EMBEDDING_BATCH_SIZE) {
+        const batch = chunks.slice(i, i + EMBEDDING_BATCH_SIZE);
+        const { embeddings } = await embedMany({
+            model: google.textEmbeddingModel('gemini-embedding-001'),
+            values: batch,
+            providerOptions: {
+                google: { outputDimensionality: 768 },
+            },
+        });
+        allEmbeddings.push(...embeddings);
+    }
+
+    return allEmbeddings;
+}
 
 export async function POST(req: NextRequest) {
     try {
-        // Create Supabase Client that inherits the user's session from the request headers
+        // Use service role for demo mode (bypasses RLS)
         const supabase = createClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-            {
-                global: {
-                    headers: {
-                        Authorization: req.headers.get('Authorization') || '',
-                    },
-                },
-            }
+            process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         );
 
-        // Verify User (RLS redundancy check)
-        // Verify User (RLS redundancy check) or Guest Mode
-        let { data: { user }, error: authError } = await supabase.auth.getUser();
-        let isGuest = false;
-
-        if (authError || !user) {
-            // Check for Guest ID
-            const guestId = req.headers.get('x-guest-id');
-            if (guestId && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-                // switch to Admin Client for Guest
-                const adminSupabase = createClient(
-                    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                    process.env.SUPABASE_SERVICE_ROLE_KEY!
-                );
-                user = { id: guestId, app_metadata: {}, user_metadata: {}, aud: 'authenticated', created_at: new Date().toISOString() } as any;
-                isGuest = true;
-
-                // Override the supabase client reference for subsequent calls in this scope
-                // effectively bypassing RLS for the insert
-                // Note: We shadow the variable variable with the admin client for the rest of the function
-                Object.assign(supabase, adminSupabase);
-            } else {
-                return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-            }
+        // Try to get user, fall back to demo-user
+        let user: AppUser = { id: 'demo-user' };
+        const authHeader = req.headers.get('Authorization');
+        if (authHeader) {
+            const authSupabase = createClient(
+                process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+                { global: { headers: { Authorization: authHeader } } }
+            );
+            const { data: { user: authUser } } = await authSupabase.auth.getUser();
+            if (authUser) user = { id: authUser.id, email: authUser.email };
         }
+        const isGuest = user.id === 'demo-user';
 
-        // Ensure user is defined from this point on
         const safeUser = user!;
 
         const formData = await req.formData();
@@ -69,6 +63,11 @@ export async function POST(req: NextRequest) {
 
         if (!file) {
             return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+        }
+
+        // Reject files over 10MB to prevent server overload
+        if (file.size > 10 * 1024 * 1024) {
+            return NextResponse.json({ error: 'File too large. Maximum size is 10MB.' }, { status: 400 });
         }
 
         const buffer = Buffer.from(await file.arrayBuffer());
@@ -83,7 +82,6 @@ export async function POST(req: NextRequest) {
             content = buffer.toString('utf-8');
             type = 'text';
         } else if (file.type.startsWith('image/')) {
-            // Multimodal Analysis
             if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
                 return NextResponse.json({ error: 'Google API Key missing' }, { status: 500 });
             }
@@ -121,9 +119,18 @@ export async function POST(req: NextRequest) {
         content = content.replace(/\s+/g, ' ').trim();
         if (!content) throw new Error("No content extracted");
 
-        // 2. Chunking
-        // Split into smaller pieces for granular RAG
-        const chunks = recursiveCharacterTextSplitter(content, 1000, 200);
+        // 2. Chunking — use larger chunks for big documents to reduce embedding calls
+        // A 2MB PDF can produce 200k+ characters of text
+        const chunkSize = content.length > 50000 ? 2000 : 1500;
+        const chunkOverlap = content.length > 50000 ? 200 : 300;
+        const chunks = recursiveCharacterTextSplitter(content, chunkSize, chunkOverlap);
+
+        // Cap chunks to prevent extreme processing times
+        const maxChunks = 100;
+        const processedChunks = chunks.slice(0, maxChunks);
+        if (chunks.length > maxChunks) {
+            console.log(`Document ${file.name}: truncated from ${chunks.length} to ${maxChunks} chunks`);
+        }
 
         // 3. Document Insertion (Metadata)
         const { data: docData, error: docError } = await supabase
@@ -139,34 +146,30 @@ export async function POST(req: NextRequest) {
         if (docError) throw docError;
         const documentId = docData.id;
 
-        // 4. Batch Embedding
+        // 4. Batch Embedding — process in small batches to avoid API timeouts
         if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
             throw new Error("Google API Key missing for embeddings");
         }
 
-        // Embed all chunks
-        const { embeddings } = await embedMany({
-            model: google.textEmbeddingModel('gemini-embedding-001'),
-            values: chunks,
-            providerOptions: {
-                google: { outputDimensionality: 768 }, // Match database vector(768) schema
-            },
-        });
+        const embeddings = await batchEmbed(processedChunks);
 
-        // 5. Chunks Insertion (Vectors)
-        const chunksToInsert = chunks.map((chunk, i) => ({
-            document_id: documentId,
-            user_id: safeUser.id,
-            content: chunk,
-            chunk_index: i,
-            embedding: embeddings[i]
-        }));
+        // 5. Chunks Insertion (Vectors) — insert in batches to avoid payload limits
+        const DB_BATCH_SIZE = 50;
+        for (let i = 0; i < processedChunks.length; i += DB_BATCH_SIZE) {
+            const chunksToInsert = processedChunks.slice(i, i + DB_BATCH_SIZE).map((chunk, j) => ({
+                document_id: documentId,
+                user_id: safeUser.id,
+                content: chunk,
+                chunk_index: i + j,
+                embedding: embeddings[i + j]
+            }));
 
-        const { error: chunkError } = await supabase
-            .from('document_chunks')
-            .insert(chunksToInsert);
+            const { error: chunkError } = await supabase
+                .from('document_chunks')
+                .insert(chunksToInsert);
 
-        if (chunkError) throw chunkError;
+            if (chunkError) throw chunkError;
+        }
 
         // 6. Persistence (Chat Log)
         await supabase.from('messages').insert({
@@ -177,7 +180,7 @@ export async function POST(req: NextRequest) {
             attachment_type: type === 'image' ? 'image' : 'file'
         });
 
-        const assistantSummary = `I've analyzed **${file.name}**.\n\nIt has been processed into **${chunks.length} memory chunks** and is now searchable in your knowledge base.`;
+        const assistantSummary = `I've analyzed **${file.name}**.\n\nIt has been processed into **${processedChunks.length} memory chunks** and is now searchable in your knowledge base.`;
 
         await supabase.from('messages').insert({
             user_id: safeUser.id,
@@ -185,13 +188,48 @@ export async function POST(req: NextRequest) {
             content: assistantSummary
         });
 
+        // 7. Background flashcard generation (fire-and-forget, non-blocking)
+        (async () => {
+            try {
+                const docContent = processedChunks.join('\n\n');
+
+                const { text: flashcardText } = await generateText({
+                    model: google('gemini-2.0-flash-exp'),
+                    prompt: `Generate 5-8 flashcards from this document content in JSON:
+{"flashcards":[{"question":"...","answer":"...","difficulty":1}]}
+Difficulty: 1=easy, 2=medium, 3=hard. Focus on key concepts.
+
+Content:
+${docContent.slice(0, 8000)}`,
+                });
+
+                const jsonMatch = flashcardText.match(/\{[\s\S]*\}/);
+                if (!jsonMatch) return;
+
+                const { flashcards: cards } = JSON.parse(jsonMatch[0]);
+                if (!Array.isArray(cards) || cards.length === 0) return;
+
+                await supabase.from('flashcards').insert(
+                    cards.map((card: any) => ({
+                        user_id: safeUser.id,
+                        document_id: documentId,
+                        question: card.question,
+                        answer: card.answer,
+                        difficulty: card.difficulty || 2,
+                    }))
+                );
+            } catch (err) {
+                console.log('Background flashcard generation failed (non-critical):', err);
+            }
+        })();
+
         return NextResponse.json({
             id: documentId,
             title: file.name,
             summary: content.slice(0, 100) + '...',
             content: content,
             type: type,
-            chunks: chunks.length
+            chunks: processedChunks.length
         });
 
     } catch (error: any) {

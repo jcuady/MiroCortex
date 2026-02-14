@@ -4,8 +4,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
-import { VrainNavbar } from "./vrain-navbar";
-import { CanvasRevealEffect } from "./vrain-layout";
+import { MiroCortexNavbar } from "./mirocortex-navbar";
+import { CanvasRevealEffect } from "./mirocortex-layout";
 import { DottedSurface } from "@/components/ui/dotted-surface";
 
 type SignInPageProps = {
@@ -109,7 +109,7 @@ export const SignInPage = ({ className }: SignInPageProps) => {
 
             {/* Content Layer */}
             <div className="relative z-10 flex flex-col flex-1">
-                <VrainNavbar />
+                <MiroCortexNavbar />
 
                 <div className="flex flex-1 flex-col items-center justify-center min-h-[60vh] w-full px-4">
 
@@ -124,7 +124,7 @@ export const SignInPage = ({ className }: SignInPageProps) => {
                                 className="space-y-6 text-center w-full max-w-sm"
                             >
                                 <div className="space-y-1">
-                                    <h1 className="text-[2.5rem] font-bold leading-[1.1] tracking-tight text-white">Welcome to Vrain</h1>
+                                    <h1 className="text-[2.5rem] font-bold leading-[1.1] tracking-tight text-white">Welcome to MiroCortex</h1>
                                     <p className="text-[1.8rem] text-white/70 font-light">Your Virtual Brain</p>
                                 </div>
 
@@ -141,7 +141,7 @@ export const SignInPage = ({ className }: SignInPageProps) => {
                                                     redirectTo: `${window.location.origin}/auth/callback`,
                                                     queryParams: {
                                                         access_type: 'offline',
-                                                        prompt: 'consent',
+                                                        prompt: 'select_account',
                                                     },
                                                 },
                                             });
@@ -175,7 +175,7 @@ export const SignInPage = ({ className }: SignInPageProps) => {
                                         <div className="relative">
                                             <input
                                                 type="email"
-                                                placeholder="info@cortex.ai"
+                                                placeholder="info@mirocortex.ai"
                                                 value={email}
                                                 onChange={(e) => setEmail(e.target.value)}
                                                 className="w-full backdrop-blur-[1px] text-white border-1 border-white/10 rounded-full py-3 px-4 focus:outline-none focus:border-white/30 text-center bg-transparent placeholder-white/30"

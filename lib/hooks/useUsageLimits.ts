@@ -58,8 +58,8 @@ export function useUsageLimits() {
     }, []);
 
     function updateGuestLimits() {
-        const messageCount = parseInt(localStorage.getItem('vrain_guest_count') || '0');
-        const uploadCount = parseInt(localStorage.getItem('vrain_guest_uploads') || '0');
+        const messageCount = parseInt(localStorage.getItem('mirocortex_guest_count') || '0');
+        const uploadCount = parseInt(localStorage.getItem('mirocortex_guest_uploads') || '0');
 
         const totalUsed = messageCount + uploadCount;
         const totalMax = MAX_GUEST_MESSAGES + MAX_GUEST_UPLOADS;
@@ -86,7 +86,7 @@ export function useUsageLimits() {
         if (isAuthenticated) return;
 
         const newCount = limits.messages + 1;
-        localStorage.setItem('vrain_guest_count', newCount.toString());
+        localStorage.setItem('mirocortex_guest_count', newCount.toString());
         updateGuestLimits();
     }
 
@@ -94,7 +94,7 @@ export function useUsageLimits() {
         if (isAuthenticated) return;
 
         const newCount = limits.uploads + 1;
-        localStorage.setItem('vrain_guest_uploads', newCount.toString());
+        localStorage.setItem('mirocortex_guest_uploads', newCount.toString());
         updateGuestLimits();
     }
 

@@ -1,13 +1,13 @@
 "use client";
 
-import { VrainLayout } from "@/components/ui/vrain-layout";
+import { MiroCortexLayout } from "@/components/ui/mirocortex-layout";
 import { CpuArchitecture } from "@/components/ui/cpu-architecture";
 import { BrainCircuit, Cpu, Zap, Network, Share2, Sparkles, Activity } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function MindPage() {
     return (
-        <VrainLayout>
+        <MiroCortexLayout>
             <div className="flex flex-col items-center justify-center min-h-[80vh] w-full max-w-5xl mx-auto px-6">
 
                 {/* Hero Section with CPU Animation */}
@@ -60,6 +60,6 @@ export default function MindPage() {
                 </div>
 
             </div>
-        </VrainLayout>
+        </MiroCortexLayout>
     );
 }

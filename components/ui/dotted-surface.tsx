@@ -63,9 +63,9 @@ export function DottedSurface({ className, ...props }: DottedSurfaceProps) {
 
                 positions.push(x, y, z);
                 if (theme === 'dark') {
-                    colors.push(0.6, 0.6, 0.6);
+                    colors.push(0.6, 0.6, 0.6); // Gray for dark mode
                 } else {
-                    colors.push(0.6, 0.6, 0.6);
+                    colors.push(0.02, 0.0, 0.22); // Stratos (#050038) for light mode
                 }
             }
         }

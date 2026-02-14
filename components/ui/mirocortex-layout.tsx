@@ -4,7 +4,7 @@ import React, { useRef, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { VrainNavbar } from "./vrain-navbar";
+import { MiroCortexNavbar } from "./mirocortex-navbar";
 import { MobileNav } from "@/components/mobile-nav";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -72,6 +72,8 @@ const ShaderMaterial = ({
             blending: THREE.CustomBlending,
             blendSrc: THREE.SrcAlphaFactor,
             blendDst: THREE.OneFactor,
+            depthWrite: false, // PERFORMANCE: Disable depth write for background
+            depthTest: false,
         });
     }, [size.width, size.height, source]);
 
@@ -90,12 +92,14 @@ export const CanvasRevealEffect = ({
     colors = [[0, 255, 255]],
     dotSize = 3,
     showGradient = true,
+    containerClassName,
 }: {
     animationSpeed?: number;
     opacities?: number[];
     colors?: number[][];
     dotSize?: number;
     showGradient?: boolean;
+    containerClassName?: string;
 }) => {
     const uniforms = useMemo(() => {
         let colorsArray = [colors[0], colors[0], colors[0], colors[0], colors[0], colors[0]];
@@ -135,7 +139,7 @@ export const CanvasRevealEffect = ({
         }`;
 
     return (
-        <div className="h-full relative w-full pointer-events-none">
+        <div className={cn("h-full relative w-full pointer-events-none", containerClassName)}>
             <Canvas className="absolute inset-0 h-full w-full">
                 <ShaderMaterial source={shaderSource} uniforms={uniforms} />
             </Canvas>
@@ -145,7 +149,7 @@ export const CanvasRevealEffect = ({
 };
 
 
-export function VrainLayout({ children, className }: { children: React.ReactNode; className?: string }) {
+export function MiroCortexLayout({ children, className }: { children: React.ReactNode; className?: string }) {
     const containerRef = useRef<HTMLDivElement>(null);
 
     // Default Page Transition
@@ -173,7 +177,7 @@ export function VrainLayout({ children, className }: { children: React.ReactNode
 
             {/* Floating Nav - hidden on mobile */}
             <div className="hidden md:block">
-                <VrainNavbar />
+                <MiroCortexNavbar />
             </div>
 
             {/* Main Content - responsive padding */}
@@ -186,4 +190,3 @@ export function VrainLayout({ children, className }: { children: React.ReactNode
         </div>
     );
 }
-

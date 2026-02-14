@@ -5,11 +5,11 @@ import { ChatInterface } from '@/components/chat-interface';
 
 export default function ChatPage() {
   return (
-    <div className="flex h-screen bg-black overflow-hidden">
+    <div className="flex h-screen bg-[var(--background)] overflow-hidden">
       <Sidebar />
 
       {/* Main Chat - Full Width */}
-      <main className="flex-1 flex flex-col">
+      <main className="flex-1 flex flex-col md:pl-64">
         <div className="flex-1 overflow-hidden">
           <ChatInterface />
         </div>

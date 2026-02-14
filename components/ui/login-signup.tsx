@@ -91,7 +91,7 @@ export default function SignupForm() {
                                 Create an account
                             </h2>
                             <p className="text-zinc-400">
-                                Join Vrain and expand your mind.
+                                Join MiroCortex and expand your mind.
                             </p>
                         </div>
                     </CardHeader>

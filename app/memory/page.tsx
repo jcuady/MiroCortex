@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from 'react';
-import { VrainLayout } from "@/components/ui/vrain-layout";
+import { MiroCortexLayout } from "@/components/ui/mirocortex-layout";
 import { DocumentCard } from "@/components/document-card";
 import { DocumentViewer } from "@/components/document-viewer";
 import { useDocuments, Document } from "@/lib/hooks/useDocuments";
@@ -41,7 +41,7 @@ export default function MemoryPage() {
     );
 
     return (
-        <VrainLayout>
+        <MiroCortexLayout>
             <div className="flex flex-col min-h-[80vh] w-full max-w-6xl mx-auto px-6 py-8">
 
                 {/* Header */}
@@ -177,6 +177,6 @@ export default function MemoryPage() {
                 isOpen={isViewerOpen}
                 onClose={() => setIsViewerOpen(false)}
             />
-        </VrainLayout>
+        </MiroCortexLayout>
     );
 }

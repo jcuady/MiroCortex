@@ -1,6 +1,6 @@
 "use client";
 
-import { VrainNavbar } from "@/components/ui/vrain-navbar";
+import { MiroCortexNavbar } from "@/components/ui/mirocortex-navbar";
 import { DottedSurface } from "@/components/ui/dotted-surface";
 import { cn } from "@/lib/utils";
 import { useState, useEffect } from "react";
@@ -39,7 +39,7 @@ export default function ErrorPage() {
 
             {/* Content Layer */}
             <div className="relative z-10 flex flex-col flex-1">
-                <VrainNavbar />
+                <MiroCortexNavbar />
 
                 <div className="flex flex-1 flex-col items-center justify-center min-h-[80vh] w-full px-4">
 

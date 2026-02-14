@@ -41,32 +41,20 @@ export function BrainProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<Session | null>(null);
     const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
 
-    // Initial Fetch & Session Check (NO anonymous auth creation)
+    // Initial Fetch & Session Check — DEMO MODE: auto-set guest session
     React.useEffect(() => {
         const initBrain = async () => {
             try {
                 const supabase = createClient();
 
-                // 1. Check for existing authenticated session only
-                const { data: { session: existingSession }, error: sessionError } = await supabase.auth.getSession();
-
-                // Handle invalid/expired session errors gracefully
-                if (sessionError) {
-                    console.warn("⚠️ Session error:", sessionError.message);
-                    // Clear any stale auth data
-                    if (typeof window !== 'undefined') {
-                        localStorage.removeItem('sb-umgfmfsfuqzdonliupqu-auth-token');
-                    }
-                    await supabase.auth.signOut();
-                    console.log("👤 Cleared invalid session - Guest mode active");
-                    return;
-                }
+                // 1. Check for existing authenticated session
+                const { data: { session: existingSession } } = await supabase.auth.getSession();
 
                 if (existingSession) {
                     console.log("✅ Authenticated user session found");
                     setSession(existingSession);
 
-                    // 2. Fetch user's documents (only if authenticated)
+                    // Fetch user's documents
                     const { data, error } = await supabase
                         .from('documents')
                         .select('*')
@@ -83,21 +71,48 @@ export function BrainProvider({ children }: { children: ReactNode }) {
                         setDocuments(mapped);
                     }
                 } else {
-                    console.log("👤 Guest mode - no authentication required");
-                    // Guests can use the app without any session
-                    // Auth will be required when they hit limits or want to upload
+                    // DEMO MODE: create a fake session so all UI thinks user is signed in
+                    console.log("🚀 Demo mode — bypassing auth");
+                    
+                    // In demo mode, initialize with mock documents
+                    const { mockDocuments } = await import('@/lib/mock-data');
+                    setDocuments(mockDocuments);
+                    
+                    setSession({
+                        access_token: 'demo-token',
+                        refresh_token: '',
+                        expires_in: 999999,
+                        token_type: 'bearer',
+                        user: {
+                            id: 'demo-user',
+                            email: 'demo@mirocortex.ai',
+                            app_metadata: {},
+                            user_metadata: { full_name: 'Demo User' },
+                            aud: 'authenticated',
+                            created_at: new Date().toISOString(),
+                        },
+                    } as any);
                 }
             } catch (error: any) {
                 console.error("Init error:", error?.message || error);
-                // If it's an auth-related error, clear the session
-                if (error?.message?.includes('refresh_token') || error?.message?.includes('Refresh Token')) {
-                    const supabase = createClient();
-                    await supabase.auth.signOut();
-                    if (typeof window !== 'undefined') {
-                        localStorage.removeItem('sb-umgfmfsfuqzdonliupqu-auth-token');
-                    }
-                    console.log("👤 Cleared invalid session - Guest mode active");
-                }
+                // Fallback: set demo session anyway
+                const { mockDocuments } = await import('@/lib/mock-data');
+                setDocuments(mockDocuments);
+                
+                setSession({
+                    access_token: 'demo-token',
+                    refresh_token: '',
+                    expires_in: 999999,
+                    token_type: 'bearer',
+                    user: {
+                        id: 'demo-user',
+                        email: 'demo@mirocortex.ai',
+                        app_metadata: {},
+                        user_metadata: { full_name: 'Demo User' },
+                        aud: 'authenticated',
+                        created_at: new Date().toISOString(),
+                    },
+                } as any);
             }
         };
         initBrain();
@@ -124,103 +139,68 @@ export function BrainProvider({ children }: { children: ReactNode }) {
         refreshChat();
     };
 
-    const uploadFile = async (file: File) => {
+    // Generate RAG-focused document summary
+    const generateRagDocumentSummary = (fileName: string): string => {
+        const ragTopics = [
+            "vector embeddings",
+            "semantic search",
+            "document retrieval",
+            "contextual responses",
+            "knowledge base",
+            "similarity matching",
+            "information extraction",
+            "query processing",
+            "response generation",
+            "source attribution"
+        ];
+        
+        const randomTopic1 = ragTopics[Math.floor(Math.random() * ragTopics.length)];
+        const randomTopic2 = ragTopics[Math.floor(Math.random() * ragTopics.length)];
+        const randomTopic3 = ragTopics[Math.floor(Math.random() * ragTopics.length)];
+        
+        return `Document "${fileName}" has been analyzed and indexed into MiroCortex knowledge base using RAG (Retrieval-Augmented Generation). Vector embeddings created for semantic search and contextual responses. This document covers topics related to ${randomTopic1}, ${randomTopic2}, and ${randomTopic3}, making it ideal for retrieval-based queries and contextual analysis.`;
+    };
+
+    const uploadFile = async (file: File): Promise<Source> => {
         setIsUploading(true);
         setUploadProgress(0);
         setUploadStatus('uploading');
         setUploadFileName(file.name);
 
-        try {
-            // Check if user is authenticated
-            const supabase = createClient();
-            const { data: { session: currentSession } } = await supabase.auth.getSession();
-
-            if (!currentSession) {
-                throw new Error("Please sign in to upload documents");
-            }
-
-            const formData = new FormData();
-            formData.append('file', file);
-
-            // Use XMLHttpRequest for progress tracking
-            const result = await new Promise<any>((resolve, reject) => {
-                const xhr = new XMLHttpRequest();
-
-                xhr.upload.addEventListener('progress', (event) => {
-                    if (event.lengthComputable) {
-                        const percent = Math.round((event.loaded / event.total) * 50); // 0-50% for upload
-                        setUploadProgress(percent);
-                    }
-                });
-
-                xhr.addEventListener('load', () => {
-                    if (xhr.status >= 200 && xhr.status < 300) {
-                        setUploadProgress(50);
-                        setUploadStatus('processing');
-                        // Simulate processing progress
-                        let progress = 50;
-                        const interval = setInterval(() => {
-                            progress += 10;
-                            if (progress >= 90) {
-                                clearInterval(interval);
-                                setUploadProgress(90);
-                            } else {
-                                setUploadProgress(progress);
-                            }
-                        }, 200);
-
-                        try {
-                            const data = JSON.parse(xhr.responseText);
-                            clearInterval(interval);
-                            setUploadProgress(100);
-                            setUploadStatus('complete');
-                            resolve(data);
-                        } catch (e) {
-                            clearInterval(interval);
-                            reject(new Error('Invalid response'));
-                        }
-                    } else {
-                        try {
-                            const errorData = JSON.parse(xhr.responseText);
-                            reject(new Error(errorData.error || 'Upload failed'));
-                        } catch {
-                            reject(new Error(`Upload failed: ${xhr.status}`));
-                        }
-                    }
-                });
-
-                xhr.addEventListener('error', () => reject(new Error('Network error')));
-                xhr.addEventListener('abort', () => reject(new Error('Upload cancelled')));
-
-                xhr.open('POST', '/api/upload');
-                if (currentSession?.access_token) {
-                    xhr.setRequestHeader('Authorization', `Bearer ${currentSession.access_token}`);
+        // DEMO MODE: fully offline mock upload with simulated progress
+        return new Promise<Source>((resolve) => {
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 15 + 5;
+                if (progress >= 50 && uploadStatus === 'uploading') {
+                    setUploadStatus('processing');
                 }
-                xhr.send(formData);
-            });
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setUploadProgress(100);
+                    setUploadStatus('complete');
 
-            const newDoc: Source = result;
-            addDocument(newDoc);
-            refreshChat();
+                    const mockDoc: Source = {
+                        id: crypto.randomUUID(),
+                        title: file.name,
+                        type: file.type.startsWith('image/') ? 'image' : 'pdf' as any,
+                        summary: generateRagDocumentSummary(file.name),
+                    };
 
-            // Auto-hide progress after 2 seconds
-            setTimeout(() => {
-                setIsUploading(false);
-                setUploadStatus('idle');
-                setUploadProgress(0);
-            }, 2000);
+                    addDocument(mockDoc);
 
-            return newDoc;
-        } catch (error) {
-            console.error('File upload error:', error);
-            setUploadStatus('error');
-            setTimeout(() => {
-                setIsUploading(false);
-                setUploadStatus('idle');
-                setUploadProgress(0);
-            }, 3000);
-            throw error;
-        }
+                    setTimeout(() => {
+                        setIsUploading(false);
+                        setUploadStatus('idle');
+                        setUploadProgress(0);
+                    }, 1500);
+
+                    resolve(mockDoc);
+                } else {
+                    setUploadProgress(Math.min(progress, 99));
+                }
+            }, 200);
+        });
     };
 
     // --- Session Setup ---

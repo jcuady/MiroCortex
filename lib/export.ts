@@ -12,11 +12,11 @@ interface ExportMessage {
  */
 export function exportToMarkdown(messages: ExportMessage[], title?: string): string {
     const date = new Date().toLocaleString();
-    let markdown = `# ${title || 'VrainAI Chat Export'}\n\n`;
+    let markdown = `# ${title || 'MiroCortex Chat Export'}\n\n`;
     markdown += `*Exported on ${date}*\n\n---\n\n`;
 
     for (const msg of messages) {
-        const roleLabel = msg.role === 'user' ? '**You**' : msg.role === 'assistant' ? '**Vrain**' : '*System*';
+        const roleLabel = msg.role === 'user' ? '**You**' : msg.role === 'assistant' ? '**MiroCortex**' : '*System*';
         markdown += `${roleLabel}:\n\n${msg.content}\n\n---\n\n`;
     }
 
@@ -43,7 +43,7 @@ export function downloadFile(content: string, filename: string, mimeType: string
  */
 export function exportChatToMarkdown(messages: ExportMessage[], title?: string) {
     const markdown = exportToMarkdown(messages, title);
-    const filename = `vrain-chat-${new Date().toISOString().slice(0, 10)}.md`;
+    const filename = `mirocortex-chat-${new Date().toISOString().slice(0, 10)}.md`;
     downloadFile(markdown, filename, 'text/markdown');
 }
 
@@ -64,7 +64,7 @@ export function exportChatToPDF(messages: ExportMessage[], title?: string) {
 <!DOCTYPE html>
 <html>
 <head>
-    <title>${title || 'VrainAI Chat Export'}</title>
+    <title>${title || 'MiroCortex Chat Export'}</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
