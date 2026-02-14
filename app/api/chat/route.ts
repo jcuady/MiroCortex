@@ -244,7 +244,7 @@ ${memoryText || 'No previous conversation.'}
 - Make responses scannable and study-friendly
 `,
             messages: chatMessages,
-            onFinish: async (event) => {
+            onFinish: async (event: any) => {
                 // Save AI Response (best effort)
                 try {
                     await supabase.from('messages').insert({
