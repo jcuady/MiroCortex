@@ -72,9 +72,9 @@ export function MiroCortexNavbar() {
     );
 
     const navLinksData = [
-        { label: 'Mind', href: '/mind' },
-        { label: 'Memory', href: '/memory' },
-        { label: 'Network', href: '/network' },
+        { label: 'Boards', href: '/mind' },
+        { label: 'Knowledge', href: '/memory' },
+        { label: 'Connections', href: '/network' },
     ];
 
     return (

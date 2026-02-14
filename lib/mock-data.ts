@@ -5,6 +5,7 @@ export type Source = {
   url?: string;
   summary?: string;
   date?: string;
+  chunks?: number; // Number of RAG chunks (0 = mock, undefined = unknown)
 };
 
 export interface QAPair {

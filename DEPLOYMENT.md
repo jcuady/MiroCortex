@@ -1,6 +1,38 @@
-# Deploying VrainAI to Vercel
+# Deploying MiroCortex to Vercel
 
-This guide outlines the steps to deploy VrainAI to Vercel and configure the necessary services.
+## Quick Deployment Checklist
+
+✅ **Pre-Deployment**
+- [ ] All changes committed and pushed to GitHub
+- [ ] Build passes locally (`npm run build`)
+- [ ] Environment variables ready (see below)
+
+✅ **Vercel Setup**
+- [ ] Import repository to Vercel
+- [ ] Add all 4 environment variables
+- [ ] Deploy and get production URL
+
+✅ **Post-Deployment**
+- [ ] Update Google OAuth allowed origins with Vercel URL
+- [ ] Update Supabase redirect URLs with Vercel URL
+- [ ] Test login and chat features
+
+---
+
+## Environment Variables Required
+
+Copy these from your `.env.local`:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://bxdfyswsdasxomnkpldf.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+GOOGLE_GENERATIVE_AI_API_KEY=AIzaSy...
+GROQ_API_KEY=gsk_...
+```
+
+---
+
+This guide outlines the steps to deploy MiroCortex to Vercel and configure the necessary services.
 
 ## Prerequisites
 
@@ -18,6 +50,7 @@ This guide outlines the steps to deploy VrainAI to Vercel and configure the nece
     - `NEXT_PUBLIC_SUPABASE_URL`
     - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
     - `GOOGLE_GENERATIVE_AI_API_KEY`
+    - `GROQ_API_KEY` (for free Llama 3.3 70B - get at https://console.groq.com)
 
 5.  Click **Deploy**.
 6.  Wait for the build to complete. Once finished, Vercel will provide your **Production Domain** (e.g., `https://vrain-ai.vercel.app`).

@@ -25,7 +25,12 @@ import {
     Plus,
     StickyNote,
     CheckSquare,
-    Timer
+    Timer,
+    Layout,
+    GitBranch,
+    Workflow,
+    Smartphone,
+    ExternalLink
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -35,13 +40,29 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { NeuralLoadIndicator } from '@/components/neural-load-indicator';
+import { MiroImportModal } from '@/components/miro-import-modal';
+import { useMiroStore, MiroItemType, MIRO_COLORS } from '@/lib/stores/miroStore';
+
+// Miro type icons mapping
+const MIRO_TYPE_ICONS: Record<MiroItemType, React.ComponentType<{ className?: string }>> = {
+    board: Layout,
+    diagram: GitBranch,
+    mindmap: Brain,
+    flowchart: Workflow,
+    sticky_pack: StickyNote,
+    wireframe: Smartphone,
+};
 
 export function Sidebar() {
     const { documents, memorySimulationEnabled, toggleMemorySimulation, uploadFile, isUploading, addMessage, session, clearChat, currentConversationId, setCurrentConversationId } = useBrain();
     const [isOpen, setIsOpen] = useState(false);
     const [isAuthModalOpen, setAuthModalOpen] = useState(false);
+    const [isMiroModalOpen, setMiroModalOpen] = useState(false);
     const pathname = usePathname();
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    // Miro store
+    const { importedItems, isConnected, removeImportedItem } = useMiroStore();
 
     // Get user ID for conversations
     const userId = session?.user?.id;
@@ -117,13 +138,14 @@ export function Sidebar() {
     return (
         <>
             <AuthModal open={isAuthModalOpen} onOpenChange={setAuthModalOpen} />
+            <MiroImportModal isOpen={isMiroModalOpen} onClose={() => setMiroModalOpen(false)} />
             <AnimatePresence>
                 {!isOpen && (
                     <motion.aside
                         initial={{ x: -300 }}
                         animate={{ x: 0 }}
                         exit={{ x: -300 }}
-                        className="w-64 border-r border-[var(--sidebar-border)] h-screen bg-[var(--sidebar-background)] flex flex-col fixed left-0 top-0 z-40 hidden md:flex shadow-sm"
+                        className="w-72 border-r border-[var(--sidebar-border)] h-screen bg-[var(--sidebar-background)] flex flex-col fixed left-0 top-0 z-40 hidden md:flex shadow-sm"
                     >
                         {/* Header */}
                         <div className="p-6 flex items-center justify-between border-b border-[var(--sidebar-border)] bg-[var(--sidebar-background)]">
@@ -162,6 +184,108 @@ export function Sidebar() {
                                         <SidebarItem icon={CheckSquare} label="Tasks" href="/tasks" active={pathname === '/tasks'} />
                                         <SidebarItem icon={Timer} label="Study" href="/study" active={pathname === '/study'} />
                                     </div>
+                                </div>
+
+                                {/* Miro Import Section */}
+                                <div className="px-4 mb-4">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-4 h-4 rounded bg-[#ffd02f] flex items-center justify-center">
+                                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
+                                                    <path d="M4 4h4l4 16h-4L4 4z" fill="#050038"/>
+                                                    <path d="M10 4h4l4 16h-4L10 4z" fill="#050038"/>
+                                                    <path d="M16 4h4l-4 16h-4l4-16z" fill="#050038"/>
+                                                </svg>
+                                            </div>
+                                            <h3 className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                                                Miro
+                                            </h3>
+                                        </div>
+                                        <button
+                                            onClick={() => setMiroModalOpen(true)}
+                                            className="text-xs text-[#4262ff] hover:text-[#4262ff]/80 transition-colors flex items-center gap-1 font-medium"
+                                            title="Import from Miro"
+                                        >
+                                            <Plus className="w-3 h-3" />
+                                            Import
+                                        </button>
+                                    </div>
+                                    
+                                    {/* Imported Miro Items */}
+                                    <div className="space-y-1 max-h-40 overflow-y-auto">
+                                        {importedItems.length === 0 ? (
+                                            <button
+                                                onClick={() => setMiroModalOpen(true)}
+                                                className="w-full p-3 rounded-lg border-2 border-dashed border-[#ffd02f]/30 hover:border-[#ffd02f]/60 bg-[#ffd02f]/5 hover:bg-[#ffd02f]/10 transition-all text-center group"
+                                            >
+                                                <div className="flex flex-col items-center gap-1.5">
+                                                    <ExternalLink className="w-4 h-4 text-[#ffd02f]/60 group-hover:text-[#ffd02f]" />
+                                                    <span className="text-[10px] text-[var(--sidebar-foreground)] opacity-60 group-hover:opacity-100">
+                                                        Connect Miro boards
+                                                    </span>
+                                                </div>
+                                            </button>
+                                        ) : (
+                                            importedItems.map((item) => {
+                                                const Icon = MIRO_TYPE_ICONS[item.type];
+                                                return (
+                                                    <motion.div
+                                                        key={item.id}
+                                                        initial={{ opacity: 0, x: -10 }}
+                                                        animate={{ opacity: 1, x: 0 }}
+                                                        className="group flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-[var(--sidebar-accent)]/50 transition-colors cursor-grab active:cursor-grabbing"
+                                                        title="Drag to chat for AI analysis"
+                                                    >
+                                                        <div 
+                                                            draggable
+                                                            onDragStart={(e: React.DragEvent<HTMLDivElement>) => {
+                                                                e.dataTransfer.setData('application/miro-item', JSON.stringify(item));
+                                                                e.dataTransfer.effectAllowed = 'copy';
+                                                            }}
+                                                            className="flex items-center gap-2 flex-1 min-w-0 cursor-grab"
+                                                        >
+                                                            <div 
+                                                                className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0 text-xs"
+                                                                style={{ backgroundColor: `${item.color}20` }}
+                                                            >
+                                                                {item.thumbnail}
+                                                            </div>
+                                                            <div className="flex-1 min-w-0">
+                                                                <p className="text-xs text-[var(--sidebar-foreground)] truncate font-medium">
+                                                                    {item.name}
+                                                                </p>
+                                                                <p className="text-[10px] text-[var(--muted-foreground)] flex items-center gap-1">
+                                                                    <Icon className="w-2.5 h-2.5" />
+                                                                    {item.itemCount} items • Drag to chat
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                removeImportedItem(item.id);
+                                                                toast.success(`Removed "${item.name}"`);
+                                                            }}
+                                                            className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-500 transition-all"
+                                                            title="Remove"
+                                                        >
+                                                            <Trash2 className="w-3 h-3" />
+                                                        </button>
+                                                    </motion.div>
+                                                );
+                                            })
+                                        )}
+                                    </div>
+                                    
+                                    {/* Connection status */}
+                                    {isConnected && importedItems.length > 0 && (
+                                        <div className="mt-2 flex items-center gap-1.5 px-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                            <span className="text-[10px] text-[var(--muted-foreground)]">
+                                                Synced with Miro
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Recent Chats */}

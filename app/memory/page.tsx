@@ -7,11 +7,22 @@ import { DocumentViewer } from "@/components/document-viewer";
 import { useDocuments, Document } from "@/lib/hooks/useDocuments";
 import { useBrain } from "@/lib/brain-context";
 import { motion } from "framer-motion";
-import { Loader2, Upload, FileText, Search } from "lucide-react";
+import { Loader2, Upload, FileText, Search, Database, Layout } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-export default function MemoryPage() {
+// Miro Colors
+const MIRO = {
+    yellow: '#ffd02f',
+    blue: '#4262ff',
+    red: '#f24726',
+    green: '#8fd14f',
+    violet: '#da0063',
+    cyan: '#12cdd4',
+    dark: '#050038',
+};
+
+export default function KnowledgePage() {
     const { session } = useBrain();
     const userId = session?.user?.id;
     const { documents, isLoading, deleteDocument, getPreview, fetchDocuments } = useDocuments(userId);
@@ -50,11 +61,16 @@ export default function MemoryPage() {
                     animate={{ opacity: 1, y: 0 }}
                     className="mb-8"
                 >
-                    <h1 className="text-3xl font-light text-white tracking-wide mb-2">
-                        Memory Bank
-                    </h1>
-                    <p className="text-zinc-400 text-sm">
-                        Your uploaded documents and knowledge base
+                    <div className="flex items-center gap-3 mb-3">
+                        <div className="p-2 rounded-lg" style={{ backgroundColor: `${MIRO.blue}20` }}>
+                            <Database className="w-5 h-5" style={{ color: MIRO.blue }} />
+                        </div>
+                        <h1 className="text-3xl font-bold text-[#050038] tracking-tight">
+                            Knowledge Base
+                        </h1>
+                    </div>
+                    <p className="text-[#050038]/60 text-sm">
+                        Documents and Miro boards powering your AI assistant
                     </p>
                 </motion.div>
 
@@ -72,8 +88,8 @@ export default function MemoryPage() {
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search documents..."
-                                className="w-full bg-zinc-900/50 border border-white/10 rounded-lg pl-10 pr-4 py-2 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-white/20"
+                                placeholder="Search knowledge base..."
+                                className="w-full bg-white border border-gray-200 rounded-lg pl-10 pr-4 py-2.5 text-sm text-[#050038] placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4262ff]/50 shadow-sm"
                             />
                         </div>
                     </motion.div>
@@ -87,14 +103,14 @@ export default function MemoryPage() {
                         animate={{ opacity: 1, scale: 1 }}
                         className="flex-1 flex flex-col items-center justify-center text-center py-20"
                     >
-                        <div className="p-6 bg-white/5 rounded-full mb-6">
-                            <FileText className="w-12 h-12 text-zinc-500" />
+                        <div className="p-6 rounded-2xl mb-6" style={{ backgroundColor: `${MIRO.blue}10` }}>
+                            <Database className="w-12 h-12" style={{ color: MIRO.blue }} />
                         </div>
-                        <h2 className="text-xl font-light text-white mb-2">
-                            Sign in to access your Memory Bank
+                        <h2 className="text-xl font-semibold text-[#050038] mb-2">
+                            Sign in to access your Knowledge Base
                         </h2>
-                        <p className="text-sm text-zinc-500 mb-6 max-w-md">
-                            Your uploaded documents and knowledge will be stored securely and accessible from anywhere.
+                        <p className="text-sm text-[#050038]/60 mb-6 max-w-md">
+                            Your documents and Miro boards will be stored securely and used to power intelligent AI responses.
                         </p>
                     </motion.div>
                 ) : isLoading ? (
@@ -109,19 +125,19 @@ export default function MemoryPage() {
                         animate={{ opacity: 1, scale: 1 }}
                         className="flex-1 flex flex-col items-center justify-center text-center py-20"
                     >
-                        <div className="p-6 bg-white/5 rounded-full mb-6">
-                            <Upload className="w-12 h-12 text-zinc-500" />
+                        <div className="p-6 rounded-2xl mb-6" style={{ backgroundColor: `${MIRO.yellow}10` }}>
+                            <Layout className="w-12 h-12" style={{ color: MIRO.yellow }} />
                         </div>
-                        <h2 className="text-xl font-light text-white mb-2">
-                            No documents yet
+                        <h2 className="text-xl font-semibold text-[#050038] mb-2">
+                            No knowledge yet
                         </h2>
-                        <p className="text-sm text-zinc-500 mb-6 max-w-md">
-                            Upload documents in the chat to build your knowledge base.
-                            Drag & drop files or use Ctrl+U to upload.
+                        <p className="text-sm text-[#050038]/60 mb-6 max-w-md">
+                            Upload documents or import Miro boards in the chat to build your knowledge base.
+                            The AI will use this content to answer your questions.
                         </p>
                         <Button
-                            variant="outline"
-                            className="border-white/20 text-white hover:bg-white/10"
+                            className="rounded-full px-6"
+                            style={{ backgroundColor: MIRO.yellow, color: MIRO.dark }}
                             onClick={() => window.location.href = '/chat'}
                         >
                             Go to Chat
@@ -162,9 +178,9 @@ export default function MemoryPage() {
                         )}
 
                         {/* Stats */}
-                        <div className="mt-8 pt-6 border-t border-white/10">
-                            <p className="text-xs text-zinc-600 text-center">
-                                {documents.length} document{documents.length !== 1 ? 's' : ''} in your memory bank
+                        <div className="mt-8 pt-6 border-t border-gray-200">
+                            <p className="text-xs text-[#050038]/50 text-center">
+                                {documents.length} item{documents.length !== 1 ? 's' : ''} in your knowledge base
                             </p>
                         </div>
                     </motion.div>

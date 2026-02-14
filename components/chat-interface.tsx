@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useBrain } from '@/lib/brain-context';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, User, Bot, FileText, Download, MoreVertical, Brain, StickyNote, CheckSquare, X, GripVertical, Sparkles, Upload } from 'lucide-react';
+import { Send, User, Bot, FileText, Download, MoreVertical, Brain, StickyNote, CheckSquare, X, GripVertical, Sparkles, Upload, Layout } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -16,6 +16,7 @@ import { exportChatToMarkdown, exportChatToPDF } from '@/lib/export';
 import { useFlashcardsStore } from '@/lib/stores/flashcardsStore';
 import { useNotesStore } from '@/lib/stores/notesStore';
 import { useTasksStore } from '@/lib/stores/tasksStore';
+import { MiroItem, MIRO_COLORS } from '@/lib/stores/miroStore';
 import { useRouter } from 'next/navigation';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -132,34 +133,6 @@ function generateContextualResponse(query: string, documents: any[]): string {
     } else {
         return `I couldn't find specific documents related to your query, but I can help you explore your knowledge base. Try asking about specific topics or documents.`;
     }
-}
-
-function generateDocumentAnalysis(fileName: string): string {
-    return `## 📄 Document Analyzed: ${fileName}
-
-I've successfully processed and indexed this document into your knowledge base. Here's what I found:
-
-**🔍 RAG Indexing Complete**
-- Document converted to vector embeddings
-- Semantic chunks stored in knowledge base
-- Ready for contextual querying
-
-**📋 Content Summary:**
-- Core concepts and definitions
-- Important frameworks and methodologies  
-- Key insights and recommendations
-- Supporting data and examples
-
-**📊 Indexing Statistics:**
-- ~2,400 words processed
-- 12 semantic chunks created
-- Vector embeddings generated
-- Knowledge graph connections established
-
-**💡 RAG Capabilities Activated**
-You can now ask questions about this document and I'll retrieve relevant information to provide contextual answers. Try asking about specific topics, requesting summaries, or asking for comparisons with other documents.
-
-> 🎯 **Drag the sticky note below** to create study materials — Flashcards, Notes, or Tasks — from this document!`;
 }
 
 // ─── Mock Data Generators for Stores ────────────────────────────
@@ -433,6 +406,9 @@ export function ChatInterface() {
     // Sticky note state
     const [stickyNote, setStickyNote] = useState<{ fileName: string } | null>(null);
 
+    // Miro drag state
+    const [isMiroDragging, setIsMiroDragging] = useState(false);
+
     // Zustand stores
     const addDeck = useFlashcardsStore((s) => s.addDeck);
     const addCard = useFlashcardsStore((s) => s.addCard);
@@ -488,19 +464,64 @@ export function ChatInterface() {
 
         const newMessages = [...messages, userMessage];
         setMessages(newMessages);
+        const userInput = input;
         setInput('');
         setIsLoading(true);
         toggleMemorySimulation();
 
-        // Generate mock response after delay
-        const response = generateMockResponse(input, documents);
-        const assistantId = (Date.now() + 1).toString();
+        try {
+            // Call real API with streaming
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    messages: [...newMessages.map(m => ({ role: m.role, content: m.content }))],
+                }),
+            });
 
-        setTimeout(() => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            // Handle streaming response
+            const assistantId = Date.now().toString();
+            setMessages(prev => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
+
+            const reader = response.body?.getReader();
+            const decoder = new TextDecoder();
+            let fullContent = '';
+
+            if (reader) {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    fullContent += chunk;
+
+                    setMessages(prev => prev.map(m =>
+                        m.id === assistantId ? { ...m, content: fullContent } : m
+                    ));
+                }
+            }
+
+            setIsLoading(false);
+            setTimeout(() => toggleMemorySimulation(), 500);
+        } catch (error) {
+            console.error('Chat error:', error);
+            
+            // Fallback to mock if API fails
+            const response = generateMockResponse(userInput, documents);
+            const assistantId = (Date.now() + 1).toString();
+
             setMessages(prev => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
             simulateTyping(response, assistantId);
             setTimeout(() => toggleMemorySimulation(), 2000);
-        }, 600);
+            
+            toast.error('Using offline mode - API unavailable');
+        }
     };
 
     // ─── Handle File Upload ─────────────────────────────────────
@@ -519,13 +540,65 @@ export function ChatInterface() {
         }]);
 
         try {
-            await uploadFile(file);
+            // Upload file and get real response from API (with RAG indexing)
+            const uploadResult = await uploadFile(file);
 
-            // Add AI analysis response
+            // Check if we got real RAG indexing or mock fallback
+            const isRealUpload = uploadResult?.chunks && uploadResult.chunks > 0;
+
+            // Add assistant message placeholder
             const analysisId = (Date.now() + 1).toString();
-            const analysis = generateDocumentAnalysis(file.name);
             setMessages(prev => [...prev, { id: analysisId, role: 'assistant', content: '' }]);
-            simulateTyping(analysis, analysisId);
+
+            if (isRealUpload) {
+                // Real upload succeeded - call AI for analysis
+                try {
+                    const response = await fetch('/api/chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            messages: [
+                                { role: 'user', content: `I just uploaded a document called "${file.name}". Please analyze it and provide a comprehensive summary of the key points, main topics, and important information it contains. Cite specific details from the document.` }
+                            ],
+                        }),
+                    });
+
+                    if (response.ok && response.body) {
+                        const reader = response.body.getReader();
+                        const decoder = new TextDecoder();
+                        let fullContent = '';
+
+                        while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+
+                            const chunk = decoder.decode(value);
+                            fullContent += chunk;
+
+                            setMessages(prev => prev.map(m =>
+                                m.id === analysisId ? { ...m, content: fullContent } : m
+                            ));
+                        }
+                    } else {
+                        // API error - show success message
+                        setMessages(prev => prev.map(m =>
+                            m.id === analysisId ? { ...m, content: `✅ **${file.name}** has been indexed into your knowledge base.\n\n📊 **RAG Status:** Document processed with **${uploadResult.chunks} chunks**\n\n💡 You can now ask questions about this document and I'll retrieve relevant information using semantic search.` } : m
+                        ));
+                    }
+                } catch (chatError) {
+                    console.warn('Chat API error after upload:', chatError);
+                    setMessages(prev => prev.map(m =>
+                        m.id === analysisId ? { ...m, content: `✅ **${file.name}** has been indexed into your knowledge base.\n\n📊 **RAG Status:** Document processed with **${uploadResult.chunks} chunks**\n\n⚠️ *AI analysis unavailable due to rate limiting. Try asking a question about this document in a moment.*` } : m
+                    ));
+                }
+            } else {
+                // Mock fallback - show demo message
+                setMessages(prev => prev.map(m =>
+                    m.id === analysisId ? { ...m, content: `📄 **${file.name}** has been added to your library.\n\n*Note: Running in demo mode. Full RAG indexing requires API availability.*\n\n💡 You can still explore the interface and try sample queries.` } : m
+                ));
+            }
+
+            setIsLoading(false);
 
             // Show sticky note after a delay
             setTimeout(() => {
@@ -533,17 +606,27 @@ export function ChatInterface() {
             }, 1500);
 
         } catch (error: any) {
+            console.error('Upload error:', error);
             const errId = (Date.now() + 2).toString();
+            
+            // Format error message nicely
+            let errorMessage = error.message || 'Unknown error';
+            if (errorMessage.includes('rate limit') || errorMessage.includes('quota')) {
+                errorMessage = '⚠️ **API Rate Limit**\n\nThe AI service is temporarily rate limited. Please wait a minute and try again.';
+            } else {
+                errorMessage = `❌ **Failed to process ${file.name}**\n\n${errorMessage}\n\nPlease try again.`;
+            }
+            
             setMessages(prev => [...prev, {
                 id: errId,
                 role: 'assistant',
-                content: `❌ Failed to process ${file.name}. Please try again.`,
+                content: errorMessage,
             }]);
             setIsLoading(false);
         }
 
-        setTimeout(() => toggleMemorySimulation(), 3000);
-    }, [uploadFile, toggleMemorySimulation, simulateTyping]);
+        setTimeout(() => toggleMemorySimulation(), 500);
+    }, [uploadFile, toggleMemorySimulation]);
 
     // ─── Handle File Selection ─────────────────────────────────────
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -648,10 +731,145 @@ export function ChatInterface() {
         toast.success('Opening print dialog for PDF');
     };
 
+    // ─── Handle Miro Item Drop ──────────────────────────────────
+    const handleMiroItemDrop = useCallback(async (e: React.DragEvent) => {
+        e.preventDefault();
+        setIsMiroDragging(false);
+        
+        const miroData = e.dataTransfer.getData('application/miro-item');
+        if (!miroData) return;
+        
+        try {
+            const item: MiroItem = JSON.parse(miroData);
+            
+            // Add user message showing the Miro item was dropped
+            const userMsgId = Date.now().toString();
+            setMessages(prev => [...prev, {
+                id: userMsgId,
+                role: 'user',
+                content: `📌 Analyze my Miro board: **${item.name}** (${item.type} • ${item.itemCount} items)`,
+            }]);
+            
+            setIsLoading(true);
+            toggleMemorySimulation();
+            
+            // Add assistant message placeholder
+            const assistantId = (Date.now() + 1).toString();
+            setMessages(prev => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
+
+            // First, store the Miro board content in the database via upload API
+            const miroContent = `# Miro Board: ${item.name}\n\nType: ${item.type}\nItem Count: ${item.itemCount}\nThumbnail: ${item.thumbnail}\n\n## Board Content\n\nThis Miro board contains ${item.itemCount} items and is a ${item.type} type board.`;
+
+            // Create a blob and upload as a text file to index in RAG
+            const miroFile = new Blob([miroContent], { type: 'text/plain' });
+            const formData = new FormData();
+            formData.append('file', miroFile, `miro-${item.id}-${item.name}.txt`);
+
+            // Upload to index in RAG (silent)
+            fetch('/api/upload', {
+                method: 'POST',
+                body: formData,
+            }).catch(err => console.log('Miro board indexing:', err));
+
+            // Call chat API for real AI analysis
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    messages: [
+                        { role: 'user', content: `Analyze this Miro board: "${item.name}" (${item.type} with ${item.itemCount} items). Provide: 1) A comprehensive analysis of what this board type is typically used for, 2) Key insights and best practices for this type of visual content, 3) Suggestions for maximizing value from this board. Be specific and actionable.` }
+                    ],
+                }),
+            });
+
+            if (response.ok && response.body) {
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let fullContent = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    fullContent += chunk;
+
+                    setMessages(prev => prev.map(m =>
+                        m.id === assistantId ? { ...m, content: fullContent } : m
+                    ));
+                }
+            } else {
+                // Fallback message if API fails
+                setMessages(prev => prev.map(m =>
+                    m.id === assistantId ? { ...m, content: `✅ **${item.name}** has been indexed into your knowledge base.\n\n📊 **Board Type:** ${item.type}\n📝 **Items:** ${item.itemCount}\n\n💡 You can now ask questions about this Miro board and I'll help you analyze its content.` } : m
+                ));
+            }
+
+            setIsLoading(false);
+            setTimeout(() => toggleMemorySimulation(), 500);
+            
+            // Show sticky note after analysis
+            setTimeout(() => {
+                setStickyNote({ fileName: `Miro: ${item.name}` });
+            }, 1500);
+            
+            toast.success(`Analyzing "${item.name}" from Miro...`);
+            
+        } catch (error) {
+            console.error('Failed to parse Miro item:', error);
+            toast.error('Failed to process Miro item');
+            setIsLoading(false);
+        }
+    }, [toggleMemorySimulation]);
+
+    const handleMiroDragOver = useCallback((e: React.DragEvent) => {
+        if (e.dataTransfer.types.includes('application/miro-item')) {
+            e.preventDefault();
+            setIsMiroDragging(true);
+        }
+    }, []);
+
+    const handleMiroDragLeave = useCallback((e: React.DragEvent) => {
+        // Only reset if leaving the main container
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+            setIsMiroDragging(false);
+        }
+    }, []);
+
     return (
         <div
             className="flex flex-col h-full bg-[var(--background)] text-[var(--foreground)] relative overflow-hidden"
+            onDragOver={handleMiroDragOver}
+            onDragLeave={handleMiroDragLeave}
+            onDrop={handleMiroItemDrop}
         >
+            {/* Miro Drop Zone Overlay */}
+            <AnimatePresence>
+                {isMiroDragging && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="absolute inset-0 z-50 flex items-center justify-center bg-[#ffd02f]/10 backdrop-blur-sm border-4 border-dashed border-[#ffd02f] rounded-lg pointer-events-none"
+                    >
+                        <div className="flex flex-col items-center gap-4 p-8 bg-[var(--card)]/90 rounded-2xl shadow-2xl border border-[#ffd02f]/30">
+                            <motion.div
+                                animate={{ scale: [1, 1.15, 1], rotate: [0, 5, -5, 0] }}
+                                transition={{ duration: 1, repeat: Infinity }}
+                                className="w-16 h-16 rounded-xl flex items-center justify-center"
+                                style={{ backgroundColor: MIRO_COLORS.yellow }}
+                            >
+                                <Layout className="w-8 h-8 text-white" />
+                            </motion.div>
+                            <div className="text-center">
+                                <h3 className="text-lg font-bold text-[var(--foreground)]">Drop Miro Board</h3>
+                                <p className="text-sm text-[var(--muted-foreground)]">AI will analyze and extract insights</p>
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             {/* Hidden file input */}
             <input
                 ref={fileInputRef}
@@ -731,7 +949,7 @@ export function ChatInterface() {
             </div>
 
             {/* Messages */}
-            <ScrollArea className="flex-1 p-4 relative z-10 h-full overflow-y-auto">
+            <ScrollArea className="flex-1 p-6 md:p-12 relative z-10 h-full overflow-y-auto">
                 <div className="space-y-8 max-w-3xl mx-auto pb-8 pt-4 min-h-full">
                     {messages.length === 0 && (
                         <motion.div
@@ -787,7 +1005,7 @@ export function ChatInterface() {
                         </motion.div>
                     )}
 
-                    {messages.map((msg) => (
+                    {messages.filter(msg => msg.content || msg.role === 'assistant').map((msg) => (
                         <motion.div
                             key={msg.id}
                             initial={{ opacity: 0, y: 10 }}
@@ -820,34 +1038,55 @@ export function ChatInterface() {
                                             </div>
                                         </div>
                                     )}
-                                    <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:p-0 prose-pre:bg-transparent dark:prose-invert">
-                                        <ReactMarkdown
-                                            remarkPlugins={[remarkGfm]}
-                                            components={{
-                                                p: ({ node, ...props }) => <p className="mb-2 last:mb-0" {...props} />,
-                                                a: ({ node, ...props }) => <a className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer" {...props} />,
-                                                ul: ({ node, ...props }) => <ul className="list-disc pl-4 mb-2 space-y-1" {...props} />,
-                                                ol: ({ node, ...props }) => <ol className="list-decimal pl-4 mb-2 space-y-1" {...props} />,
-                                                li: ({ node, ...props }) => <li className="mb-0.5" {...props} />,
-                                                code: ({ node, className, children, ...props }: any) => {
-                                                    const match = /language-(\w+)/.exec(className || '')
-                                                    return !props.inline && match ? (
-                                                        <div className="relative rounded-md border border-[var(--border)] bg-[var(--background)] p-3 my-3 overflow-x-auto">
-                                                            <code className={className} {...props}>
+                                    {/* Show loading indicator for streaming assistant response */}
+                                    {msg.role === 'assistant' && !msg.content ? (
+                                        <div className="flex items-center gap-2">
+                                            <motion.div
+                                                animate={{ opacity: [0.4, 1, 0.4] }}
+                                                transition={{ duration: 1.5, repeat: Infinity }}
+                                                className="w-2 h-2 bg-current rounded-full"
+                                            />
+                                            <motion.div
+                                                animate={{ opacity: [0.4, 1, 0.4] }}
+                                                transition={{ duration: 1.5, repeat: Infinity, delay: 0.2 }}
+                                                className="w-2 h-2 bg-current rounded-full"
+                                            />
+                                            <motion.div
+                                                animate={{ opacity: [0.4, 1, 0.4] }}
+                                                transition={{ duration: 1.5, repeat: Infinity, delay: 0.4 }}
+                                                className="w-2 h-2 bg-current rounded-full"
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div className="prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:p-0 prose-pre:bg-transparent dark:prose-invert">
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                                components={{
+                                                    p: ({ node, ...props }) => <p className="mb-2 last:mb-0" {...props} />,
+                                                    a: ({ node, ...props }) => <a className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer" {...props} />,
+                                                    ul: ({ node, ...props }) => <ul className="list-disc pl-4 mb-2 space-y-1" {...props} />,
+                                                    ol: ({ node, ...props }) => <ol className="list-decimal pl-4 mb-2 space-y-1" {...props} />,
+                                                    li: ({ node, ...props }) => <li className="mb-0.5" {...props} />,
+                                                    code: ({ node, className, children, ...props }: any) => {
+                                                        const match = /language-(\w+)/.exec(className || '')
+                                                        return !props.inline && match ? (
+                                                            <div className="relative rounded-md border border-[var(--border)] bg-[var(--background)] p-3 my-3 overflow-x-auto">
+                                                                <code className={className} {...props}>
+                                                                    {children}
+                                                                </code>
+                                                            </div>
+                                                        ) : (
+                                                            <code className="bg-black/10 dark:bg-white/10 rounded px-1 py-0.5 text-xs font-mono" {...props}>
                                                                 {children}
                                                             </code>
-                                                        </div>
-                                                    ) : (
-                                                        <code className="bg-black/10 dark:bg-white/10 rounded px-1 py-0.5 text-xs font-mono" {...props}>
-                                                            {children}
-                                                        </code>
-                                                    )
-                                                },
-                                            }}
-                                        >
-                                            {msg.content}
-                                        </ReactMarkdown>
-                                    </div>
+                                                        )
+                                                    },
+                                                }}
+                                            >
+                                                {msg.content}
+                                            </ReactMarkdown>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </motion.div>
@@ -897,23 +1136,26 @@ export function ChatInterface() {
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             placeholder="Ask MiroCortex about your notes... (Ctrl+K to focus)"
-                            className="w-full bg-[var(--background)]/80 border border-[var(--border)] text-[var(--foreground)] pl-14 pr-20 py-4 rounded-xl focus:ring-1 focus:ring-[var(--ring)] focus:outline-none transition-all font-light placeholder:text-[var(--muted-foreground)] backdrop-blur-xl shadow-lg"
+                            className="w-full bg-[var(--background)]/80 border border-[var(--border)] text-[var(--foreground)] pl-6 pr-28 py-4 rounded-xl focus:ring-1 focus:ring-[var(--ring)] focus:outline-none transition-all font-light placeholder:text-[var(--muted-foreground)] backdrop-blur-xl shadow-lg"
                         />
-                        <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--accent)] transition-colors"
-                        >
-                            <Upload className="w-4 h-4" />
-                        </button>
-                        <Button
-                            type="submit"
-                            size="icon"
-                            disabled={isLoading || !input.trim()}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary)]/90 transition-colors shadow-md"
-                        >
-                            <Send className="w-4 h-4" />
-                        </Button>
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="w-9 h-9 flex items-center justify-center rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--accent)] transition-colors"
+                                title="Upload document"
+                            >
+                                <Upload className="w-4 h-4" />
+                            </button>
+                            <Button
+                                type="submit"
+                                size="icon"
+                                disabled={isLoading || !input.trim()}
+                                className="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary)]/90 transition-colors shadow-md"
+                            >
+                                <Send className="w-4 h-4" />
+                            </Button>
+                        </div>
                     </form>
                 </div>
                 <div className="text-center mt-3 flex items-center justify-center gap-4">

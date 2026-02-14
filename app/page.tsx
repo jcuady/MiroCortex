@@ -11,6 +11,17 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { BrainGradient } from "@/components/ui/brain-gradient";
 
+// Miro Colors
+const MIRO = {
+  yellow: '#ffd02f',
+  blue: '#4262ff',
+  red: '#f24726',
+  green: '#8fd14f',
+  violet: '#da0063',
+  cyan: '#12cdd4',
+  dark: '#050038',
+};
+
 // Feature Data Mapping
 const FEATURES: Record<string, {
   id: string;
@@ -22,61 +33,51 @@ const FEATURES: Record<string, {
   link: string;
   borderColor?: string;
 }> = {
-  "idea-memory": {
-    id: "memory",
+  "idea-flashcards": {
+    id: "flashcards",
     title: "Flashcards",
-    description: "Boost your retention with AI-generated flashcards. Turn any document into a study deck in seconds.",
+    description: "Turn Miro boards into study decks. AI extracts key concepts and creates flashcards automatically.",
     icon: GraduationCap,
-    color: "#4262ff", // User Provided Dodger Blue
+    color: MIRO.blue,
     textColor: "#ffffff",
     link: "/flashcards"
   },
   "idea-chat": {
     id: "chat",
     title: "AI Chat",
-    description: "Chat with your second brain. Ask questions, get summaries, and generate content from your knowledge base.",
+    description: "Chat with your Miro boards. Ask questions, get summaries, and explore your visual thinking.",
     icon: MessageSquare,
-    color: "#E64A64", // Miro Red/Pink (derived from HSV 230, 74, 100 approx or similar accent)
+    color: MIRO.red,
     textColor: "#ffffff",
     link: "/chat"
-  },
-  "idea-mind": {
-    id: "mind",
-    title: "Knowledge Graph",
-    description: "Visualize connections between your notes and ideas. See the big picture of your second brain.",
-    icon: Brain,
-    color: "#ffd02f", // User Provided Sunglow
-    textColor: "#050038",
-    link: "/documents"
   },
   "idea-notes": {
     id: "notes",
     title: "Smart Notes",
-    description: "Capture ideas instantly with rich text editing and AI auto-completion.",
+    description: "Extract insights from Miro boards into structured notes with AI assistance.",
     icon: FileText,
-    color: "#ffffff",
-    textColor: "#050038",
-    borderColor: "#4262ff",
+    color: MIRO.green,
+    textColor: MIRO.dark,
     link: "/notes"
   },
   "idea-tasks": {
     id: "tasks",
-    title: "Task Management",
-    description: "Stay on top of your goals with intelligent task tracking and prioritization.",
+    title: "Tasks",
+    description: "Convert Miro sticky notes and action items into trackable tasks.",
     icon: Layout,
-    color: "#ffffff",
-    textColor: "#050038",
-    borderColor: "#ffd02f",
+    color: MIRO.yellow,
+    textColor: MIRO.dark,
     link: "/tasks"
   },
-  "idea-network": {
-    id: "network",
-    title: "Neural Network",
-    description: "Connect with other learners and share your knowledge base.",
+  "idea-connect": {
+    id: "connect",
+    title: "Miro Connect",
+    description: "Import boards, sync content, and turn visual collaboration into actionable knowledge.",
     icon: Sparkles,
-    color: "#050038", // User Provided Stratos
+    color: MIRO.dark,
     textColor: "#ffffff",
-    link: "/network"
+    borderColor: MIRO.yellow,
+    link: "/mind"
   }
 };
 
@@ -131,43 +132,45 @@ export default function Home() {
                 transition={{ delay: 0.3, duration: 0.8 }}
                 className="text-xl sm:text-2xl text-[#050038]/60 dark:text-white/60 font-light"
               >
-                Drag your ideas to the cortex
+                Your second brain for Miro
+              </motion.p>
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.5, duration: 0.8 }}
+                className="text-sm sm:text-base text-[#050038]/50 dark:text-white/50 font-light mt-4"
+              >
+                Drag the items into the Cortex below
               </motion.p>
             </div>
 
-            {/* Draggable Ideas */}
-            <MatterBody bodyId="idea-mind" matterBodyOptions={{ friction: 0.5, restitution: 0.7 }} x="15%" y="15%" angle={-10}>
-              <div className="text-lg sm:text-xl font-bold bg-[#ffd02f] text-[#050038] rounded-2xl hover:cursor-grab active:cursor-grabbing px-6 py-3 shadow-lg border-2 border-[#050038] select-none">
-                Graph
-              </div>
-            </MatterBody>
-
-            <MatterBody bodyId="idea-memory" matterBodyOptions={{ friction: 0.6, restitution: 0.6 }} x="85%" y="15%" angle={10}>
-              <div className="text-lg sm:text-xl font-bold bg-[#4262ff] text-white rounded-2xl hover:cursor-grab active:cursor-grabbing px-6 py-3 shadow-lg border-2 border-[#050038] select-none">
+            {/* Draggable Ideas - Miro Sticky Note Style */}
+            <MatterBody bodyId="idea-flashcards" matterBodyOptions={{ friction: 0.5, restitution: 0.6 }} x="85%" y="12%" angle={8}>
+              <div className="text-base sm:text-lg font-bold bg-[#4262ff] text-white rounded-lg hover:cursor-grab active:cursor-grabbing px-5 py-3 shadow-lg select-none transform rotate-2" style={{ boxShadow: '4px 4px 0 rgba(0,0,0,0.15)' }}>
                 Flashcards
               </div>
             </MatterBody>
 
-            <MatterBody bodyId="idea-network" matterBodyOptions={{ friction: 0.5, restitution: 0.8 }} x="20%" y="30%">
-              <div className="text-lg sm:text-xl font-bold bg-[#050038] text-white rounded-full hover:cursor-grab active:cursor-grabbing px-8 py-8 shadow-xl border-2 border-[#ffd02f] flex items-center justify-center select-none">
-                Network
+            <MatterBody bodyId="idea-connect" matterBodyOptions={{ friction: 0.5, restitution: 0.7 }} x="18%" y="25%">
+              <div className="text-base sm:text-lg font-bold bg-[#050038] text-white rounded-lg hover:cursor-grab active:cursor-grabbing px-5 py-4 shadow-xl border-2 border-[#ffd02f] select-none" style={{ boxShadow: '4px 4px 0 rgba(255,208,47,0.4)' }}>
+                Miro Sync
               </div>
             </MatterBody>
 
-            <MatterBody bodyId="idea-chat" matterBodyOptions={{ friction: 0.5, restitution: 0.7 }} x="80%" y="30%" angle={-5}>
-              <div className="text-lg sm:text-xl font-bold bg-[#E64A64] text-white rounded-2xl hover:cursor-grab active:cursor-grabbing px-6 py-4 shadow-lg border-2 border-[#050038] select-none">
+            <MatterBody bodyId="idea-chat" matterBodyOptions={{ friction: 0.5, restitution: 0.7 }} x="82%" y="28%" angle={-3}>
+              <div className="text-base sm:text-lg font-bold bg-[#f24726] text-white rounded-lg hover:cursor-grab active:cursor-grabbing px-5 py-3 shadow-lg select-none" style={{ boxShadow: '4px 4px 0 rgba(0,0,0,0.15)' }}>
                 Chat
               </div>
             </MatterBody>
 
-            <MatterBody bodyId="idea-notes" matterBodyOptions={{ friction: 0.4, restitution: 0.6 }} x="35%" y="10%" angle={5}>
-              <div className="text-sm sm:text-base font-medium bg-white text-[#050038] rounded-lg hover:cursor-grab active:cursor-grabbing px-4 py-2 shadow-md border-2 border-[#4262ff] select-none">
+            <MatterBody bodyId="idea-notes" matterBodyOptions={{ friction: 0.4, restitution: 0.6 }} x="12%" y="10%" angle={-8}>
+              <div className="text-base sm:text-lg font-bold bg-[#8fd14f] text-[#050038] rounded-lg hover:cursor-grab active:cursor-grabbing px-5 py-3 shadow-md select-none" style={{ boxShadow: '4px 4px 0 rgba(0,0,0,0.1)' }}>
                 Notes
               </div>
             </MatterBody>
 
-            <MatterBody bodyId="idea-tasks" matterBodyOptions={{ friction: 0.4, restitution: 0.6 }} x="65%" y="10%" angle={-5}>
-              <div className="text-sm sm:text-base font-medium bg-white text-[#050038] rounded-lg hover:cursor-grab active:cursor-grabbing px-4 py-2 shadow-md border-2 border-[#ffd02f] select-none">
+            <MatterBody bodyId="idea-tasks" matterBodyOptions={{ friction: 0.4, restitution: 0.6 }} x="88%" y="15%" angle={3}>
+              <div className="text-base sm:text-lg font-bold bg-[#ffd02f] text-[#050038] rounded-lg hover:cursor-grab active:cursor-grabbing px-5 py-3 shadow-md select-none" style={{ boxShadow: '4px 4px 0 rgba(0,0,0,0.1)' }}>
                 Tasks
               </div>
             </MatterBody>
@@ -183,16 +186,16 @@ export default function Home() {
             >
               <motion.div
                 animate={{
-                  boxShadow: ["0 0 40px rgba(45,156,219,0.1)", "0 0 80px rgba(45,156,219,0.3)", "0 0 40px rgba(45,156,219,0.1)"]
+                  boxShadow: ["0 0 40px rgba(255,208,47,0.1)", "0 0 80px rgba(255,208,47,0.3)", "0 0 40px rgba(255,208,47,0.1)"]
                 }}
                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                className="relative w-48 h-48 sm:w-64 sm:h-64 rounded-full bg-white dark:bg-[#050038] flex items-center justify-center z-10 overflow-hidden"
+                className="relative w-48 h-48 sm:w-64 sm:h-64 rounded-full bg-white dark:bg-[#050038] flex items-center justify-center z-10 overflow-hidden border-4 border-gray-100 dark:border-transparent"
               >
-                {/* Clean border ring */}
-                <div className="absolute inset-0 rounded-full border-[6px] border-[#2D9CDB] opacity-20" />
+                {/* Clean border ring - Miro Yellow */}
+                <div className="absolute inset-0 rounded-full border-[6px] border-[#ffd02f] opacity-30 dark:opacity-30" />
 
                 {/* Inner pulsing gradient */}
-                <div className="absolute inset-4 rounded-full bg-[#2D9CDB]/5 animate-pulse" />
+                <div className="absolute inset-4 rounded-full bg-[#ffd02f]/10 animate-pulse" />
 
                 <div className="text-center z-20 flex flex-col items-center justify-center p-4">
                   <img
@@ -233,7 +236,7 @@ function FeatureOverlay({ featureKey, onClose }: { featureKey: string, onClose: 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050038]/60 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <motion.div
@@ -241,7 +244,7 @@ function FeatureOverlay({ featureKey, onClose }: { featureKey: string, onClose: 
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.9, opacity: 0, y: 20 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
-        className="w-full max-w-md bg-white border border-gray-100 shadow-2xl rounded-2xl overflow-hidden relative"
+        className="w-full max-w-md bg-white shadow-2xl rounded-2xl overflow-hidden relative"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="absolute top-4 right-4 z-10">
@@ -251,31 +254,32 @@ function FeatureOverlay({ featureKey, onClose }: { featureKey: string, onClose: 
         </div>
 
         <div className="p-8 flex flex-col items-center text-center">
-          <div className="flex items-center justify-center mb-5">
-            <Icon className="w-16 h-16" style={{ color: accentColor }} />
+          <div 
+            className="w-20 h-20 rounded-2xl flex items-center justify-center mb-5"
+            style={{ backgroundColor: `${accentColor}15` }}
+          >
+            <Icon className="w-10 h-10" style={{ color: accentColor }} />
           </div>
 
           <h2 className="text-2xl font-bold mb-2 text-[#050038]">
             {feature.title}
           </h2>
 
-          <p className="text-base text-[#050038]/70 mb-8 leading-relaxed" style={{ fontFamily: 'Segoe UI, system-ui, sans-serif' }}>
+          <p className="text-base text-[#050038]/60 mb-8 leading-relaxed">
             {feature.description}
           </p>
 
           <Link href={feature.link} className="w-full block">
             <Button
               size="lg"
-              className="w-full rounded-full py-6 text-base font-semibold shadow-md transition-all hover:scale-[1.02] border-0"
+              className="w-full rounded-full py-6 text-base font-semibold shadow-lg transition-all hover:scale-[1.02] border-0"
               style={{ backgroundColor: accentColor, color: feature.textColor }}
             >
-              Enter
+              Get Started
               <ArrowRight className="ml-2 w-4 h-4" />
             </Button>
           </Link>
         </div>
-
-        {/* Decorative bottom bar/element if needed, or keep clean */}
       </motion.div>
     </motion.div>
   );

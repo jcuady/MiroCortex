@@ -9,7 +9,7 @@ export default function ChatPage() {
       <Sidebar />
 
       {/* Main Chat - Full Width */}
-      <main className="flex-1 flex flex-col md:pl-64">
+      <main className="flex-1 flex flex-col md:pl-72">
         <div className="flex-1 overflow-hidden">
           <ChatInterface />
         </div>

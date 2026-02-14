@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { MiroCortexNavbar } from "./mirocortex-navbar";
 import { MobileNav } from "@/components/mobile-nav";
+import { DottedSurface } from "@/components/ui/dotted-surface";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 
@@ -162,17 +163,11 @@ export function MiroCortexLayout({ children, className }: { children: React.Reac
     }, { scope: containerRef });
 
     return (
-        <div className={cn("relative min-h-screen bg-black text-white overflow-x-hidden selection:bg-white/20 font-sans", className)}>
+        <div className={cn("relative min-h-screen bg-white dark:bg-[#050038] text-[#050038] dark:text-white overflow-x-hidden selection:bg-[#ffd02f]/20 dark:selection:bg-white/20 font-sans", className)}>
 
-            {/* Background */}
+            {/* Background - Clean White Dotted Surface */}
             <div className="fixed inset-0 z-0 pointer-events-none">
-                <CanvasRevealEffect
-                    animationSpeed={2}
-                    colors={[[255, 255, 255]]}
-                    dotSize={4}
-                    opacities={[0.02, 0.02, 0.05, 0.05, 0.05, 0.1, 0.1, 0.2, 0.2, 0.3]} // Softer for readability
-                />
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_transparent_0%,_black_100%)] opacity-80" />
+                <DottedSurface className="h-full w-full" />
             </div>
 
             {/* Floating Nav - hidden on mobile */}

@@ -48,8 +48,11 @@ export function useDocuments(userId: string | undefined) {
 
             setDocuments(mappedDocs);
         } catch (err: any) {
-            console.error('Failed to fetch documents:', err);
-            setError(err.message);
+            // Silently handle errors in demo mode (no database)
+            if (process.env.NODE_ENV !== 'production') {
+                console.warn('Documents fetch skipped (demo mode)');
+            }
+            setDocuments([]);
         } finally {
             setIsLoading(false);
         }

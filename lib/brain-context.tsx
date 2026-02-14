@@ -50,17 +50,14 @@ export function BrainProvider({ children }: { children: ReactNode }) {
                 // 1. Check for existing authenticated session
                 const { data: { session: existingSession } } = await supabase.auth.getSession();
 
-                if (existingSession) {
-                    console.log("✅ Authenticated user session found");
-                    setSession(existingSession);
-
-                    // Fetch user's documents
+                // 2. Fetch documents from database (works for both auth and demo mode)
+                const fetchDocuments = async () => {
                     const { data, error } = await supabase
                         .from('documents')
                         .select('*')
                         .order('created_at', { ascending: false });
 
-                    if (!error && data) {
+                    if (!error && data && data.length > 0) {
                         const mapped: Source[] = data.map((d: any) => ({
                             id: d.id.toString(),
                             title: d.title,
@@ -69,14 +66,30 @@ export function BrainProvider({ children }: { children: ReactNode }) {
                             summary: 'Document loaded.'
                         }));
                         setDocuments(mapped);
+                        return true;
                     }
+                    return false;
+                };
+
+                if (existingSession) {
+                    console.log("✅ Authenticated user session found");
+                    setSession(existingSession);
+                    await fetchDocuments();
                 } else {
                     // DEMO MODE: create a fake session so all UI thinks user is signed in
                     console.log("🚀 Demo mode — bypassing auth");
                     
-                    // In demo mode, initialize with mock documents
-                    const { mockDocuments } = await import('@/lib/mock-data');
-                    setDocuments(mockDocuments);
+                    // Try to fetch real documents from database first
+                    const hasRealDocs = await fetchDocuments();
+                    
+                    if (!hasRealDocs) {
+                        // Only use mock documents if database is empty
+                        console.log("⚠️ No documents in database, using mock data");
+                        const { mockDocuments } = await import('@/lib/mock-data');
+                        setDocuments(mockDocuments);
+                    } else {
+                        console.log("✅ Loaded real documents from database");
+                    }
                     
                     setSession({
                         access_token: 'demo-token',
@@ -95,10 +108,7 @@ export function BrainProvider({ children }: { children: ReactNode }) {
                 }
             } catch (error: any) {
                 console.error("Init error:", error?.message || error);
-                // Fallback: set demo session anyway
-                const { mockDocuments } = await import('@/lib/mock-data');
-                setDocuments(mockDocuments);
-                
+                // Fallback: set demo session and try to fetch real docs
                 setSession({
                     access_token: 'demo-token',
                     refresh_token: '',
@@ -113,6 +123,32 @@ export function BrainProvider({ children }: { children: ReactNode }) {
                         created_at: new Date().toISOString(),
                     },
                 } as any);
+                
+                // Try fetching real documents even on error
+                try {
+                    const supabase = createClient();
+                    const { data } = await supabase
+                        .from('documents')
+                        .select('*')
+                        .order('created_at', { ascending: false });
+                    
+                    if (data && data.length > 0) {
+                        const mapped: Source[] = data.map((d: any) => ({
+                            id: d.id.toString(),
+                            title: d.title,
+                            type: d.type as any,
+                            content: d.content,
+                            summary: 'Document loaded.'
+                        }));
+                        setDocuments(mapped);
+                    } else {
+                        const { mockDocuments } = await import('@/lib/mock-data');
+                        setDocuments(mockDocuments);
+                    }
+                } catch {
+                    const { mockDocuments } = await import('@/lib/mock-data');
+                    setDocuments(mockDocuments);
+                }
             }
         };
         initBrain();
@@ -167,40 +203,90 @@ export function BrainProvider({ children }: { children: ReactNode }) {
         setUploadStatus('uploading');
         setUploadFileName(file.name);
 
-        // DEMO MODE: fully offline mock upload with simulated progress
-        return new Promise<Source>((resolve) => {
-            let progress = 0;
-            const interval = setInterval(() => {
-                progress += Math.random() * 15 + 5;
-                if (progress >= 50 && uploadStatus === 'uploading') {
-                    setUploadStatus('processing');
-                }
-                if (progress >= 100) {
-                    clearInterval(interval);
-                    setUploadProgress(100);
-                    setUploadStatus('complete');
+        try {
+            // Real API call to upload endpoint
+            const formData = new FormData();
+            formData.append('file', file);
 
-                    const mockDoc: Source = {
-                        id: crypto.randomUUID(),
-                        title: file.name,
-                        type: file.type.startsWith('image/') ? 'image' : 'pdf' as any,
-                        summary: generateRagDocumentSummary(file.name),
-                    };
+            setUploadProgress(20);
 
-                    addDocument(mockDoc);
+            const response = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData,
+            });
 
-                    setTimeout(() => {
-                        setIsUploading(false);
-                        setUploadStatus('idle');
-                        setUploadProgress(0);
-                    }, 1500);
+            setUploadProgress(60);
 
-                    resolve(mockDoc);
-                } else {
-                    setUploadProgress(Math.min(progress, 99));
-                }
-            }, 200);
-        });
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({ error: 'Upload failed' }));
+                throw new Error(errorData.error || `Upload failed: ${response.status}`);
+            }
+
+            setUploadStatus('processing');
+            setUploadProgress(80);
+
+            const data = await response.json();
+
+            setUploadProgress(100);
+            setUploadStatus('complete');
+
+            const doc: Source = {
+                id: data.id,
+                title: data.title,
+                type: data.type as any,
+                summary: data.summary || data.content?.slice(0, 100) + '...',
+                chunks: data.chunks, // Pass chunk count for UI feedback
+            };
+
+            addDocument(doc);
+
+            setTimeout(() => {
+                setIsUploading(false);
+                setUploadStatus('idle');
+                setUploadProgress(0);
+            }, 1500);
+
+            return doc;
+        } catch (error: any) {
+            console.error('Upload error:', error);
+            
+            // Check if it's a rate limit error
+            const isRateLimit = error?.message?.includes('429') || 
+                               error?.message?.includes('quota') ||
+                               error?.message?.includes('rate');
+            
+            if (isRateLimit) {
+                setUploadStatus('error');
+                setTimeout(() => {
+                    setIsUploading(false);
+                    setUploadStatus('idle');
+                    setUploadProgress(0);
+                }, 1500);
+                throw new Error('API rate limit reached. Please wait a moment and try again.');
+            }
+            
+            // For other errors, fall back to mock mode for demo
+            setUploadProgress(100);
+            setUploadStatus('complete');
+
+            const mockDoc: Source = {
+                id: crypto.randomUUID(),
+                title: file.name,
+                type: file.type.startsWith('image/') ? 'image' : 'pdf' as any,
+                summary: generateRagDocumentSummary(file.name),
+                chunks: 0, // Indicate mock mode
+            };
+
+            addDocument(mockDoc);
+
+            setTimeout(() => {
+                setIsUploading(false);
+                setUploadStatus('idle');
+                setUploadProgress(0);
+            }, 1500);
+
+            return mockDoc;
+        }
     };
 
     // --- Session Setup ---

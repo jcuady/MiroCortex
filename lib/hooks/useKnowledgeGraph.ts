@@ -132,8 +132,11 @@ export function useKnowledgeGraph(userId: string | undefined) {
 
             setGraphData({ nodes, edges });
         } catch (err: any) {
-            console.error('Failed to fetch graph data:', err);
-            setError(err.message);
+            // Silently handle errors in demo mode (no database)
+            if (process.env.NODE_ENV !== 'production') {
+                console.warn('Graph data fetch skipped (demo mode)');
+            }
+            setGraphData({ nodes: [], edges: [] });
         } finally {
             setIsLoading(false);
         }

@@ -7,10 +7,21 @@ import { DocumentViewer } from "@/components/document-viewer";
 import { useKnowledgeGraph, GraphNode } from "@/lib/hooks/useKnowledgeGraph";
 import { useBrain } from "@/lib/brain-context";
 import { motion } from "framer-motion";
-import { Loader2, Network, RefreshCw, Share2 } from "lucide-react";
+import { Loader2, Network, RefreshCw, Share2, GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export default function NetworkPage() {
+// Miro Colors
+const MIRO = {
+    yellow: '#ffd02f',
+    blue: '#4262ff',
+    red: '#f24726',
+    green: '#8fd14f',
+    violet: '#da0063',
+    cyan: '#12cdd4',
+    dark: '#050038',
+};
+
+export default function ConnectionsPage() {
     const { session } = useBrain();
     const userId = session?.user?.id;
     const { graphData, isLoading, refetch } = useKnowledgeGraph(userId);
@@ -30,21 +41,21 @@ export default function NetworkPage() {
 
     return (
         <MiroCortexLayout>
-            <div className="flex flex-col min-h-screen w-full bg-black">
+            <div className="flex flex-col min-h-screen w-full bg-white">
 
                 {/* Header */}
-                <div className="px-6 py-4 border-b border-white/5">
+                <div className="px-6 py-4 border-b border-gray-200">
                     <div className="flex items-center justify-between max-w-7xl mx-auto">
                         <div className="flex items-center gap-3">
-                            <div className="p-2 bg-white/5 rounded-lg">
-                                <Share2 className="w-5 h-5 text-cyan-400" />
+                            <div className="p-2 rounded-lg" style={{ backgroundColor: `${MIRO.cyan}20` }}>
+                                <GitBranch className="w-5 h-5" style={{ color: MIRO.cyan }} />
                             </div>
                             <div>
-                                <h1 className="text-xl font-light text-white tracking-wide">
-                                    Knowledge Network
+                                <h1 className="text-xl font-bold text-[#050038] tracking-tight">
+                                    Connections
                                 </h1>
-                                <p className="text-xs text-zinc-500">
-                                    Visual map of your documents and their connections
+                                <p className="text-xs text-[#050038]/60">
+                                    Visual map of how your knowledge connects
                                 </p>
                             </div>
                         </div>
@@ -55,7 +66,7 @@ export default function NetworkPage() {
                                 size="sm"
                                 onClick={refetch}
                                 disabled={isLoading}
-                                className="text-zinc-400 hover:text-white"
+                                className="text-[#050038]/60 hover:text-[#050038]"
                             >
                                 <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
                                 Refresh
@@ -73,22 +84,22 @@ export default function NetworkPage() {
                             animate={{ opacity: 1, scale: 1 }}
                             className="flex-1 flex flex-col items-center justify-center text-center py-20 h-full"
                         >
-                            <div className="p-6 bg-white/5 rounded-full mb-6">
-                                <Network className="w-12 h-12 text-zinc-500" />
+                            <div className="p-6 rounded-2xl mb-6" style={{ backgroundColor: `${MIRO.cyan}10` }}>
+                                <GitBranch className="w-12 h-12" style={{ color: MIRO.cyan }} />
                             </div>
-                            <h2 className="text-xl font-light text-white mb-2">
-                                Sign in to view your Knowledge Network
+                            <h2 className="text-xl font-semibold text-[#050038] mb-2">
+                                Sign in to view your Connections
                             </h2>
-                            <p className="text-sm text-zinc-500 mb-6 max-w-md">
-                                Upload documents and see how they connect to each other through semantic similarity.
+                            <p className="text-sm text-[#050038]/60 mb-6 max-w-md">
+                                See how your documents and Miro boards connect through AI-powered semantic analysis.
                             </p>
                         </motion.div>
                     ) : isLoading && graphData.nodes.length === 0 ? (
                         // Loading State
                         <div className="flex-1 flex items-center justify-center h-[calc(100vh-80px)]">
                             <div className="flex flex-col items-center gap-3">
-                                <Loader2 className="w-8 h-8 animate-spin text-zinc-500" />
-                                <p className="text-sm text-zinc-500">Building your knowledge graph...</p>
+                                <Loader2 className="w-8 h-8 animate-spin" style={{ color: MIRO.cyan }} />
+                                <p className="text-sm text-[#050038]/60">Mapping your connections...</p>
                             </div>
                         </div>
                     ) : graphData.nodes.length === 0 ? (
@@ -98,19 +109,19 @@ export default function NetworkPage() {
                             animate={{ opacity: 1, scale: 1 }}
                             className="flex-1 flex flex-col items-center justify-center text-center py-20 h-[calc(100vh-80px)]"
                         >
-                            <div className="p-6 bg-white/5 rounded-full mb-6">
-                                <Network className="w-12 h-12 text-zinc-500" />
+                            <div className="p-6 rounded-2xl mb-6" style={{ backgroundColor: `${MIRO.violet}10` }}>
+                                <Network className="w-12 h-12" style={{ color: MIRO.violet }} />
                             </div>
-                            <h2 className="text-xl font-light text-white mb-2">
-                                No documents yet
+                            <h2 className="text-xl font-semibold text-[#050038] mb-2">
+                                No connections yet
                             </h2>
-                            <p className="text-sm text-zinc-500 mb-6 max-w-md">
-                                Upload documents in the chat to build your knowledge network.
-                                As you add more documents, you'll see connections form based on their content.
+                            <p className="text-sm text-[#050038]/60 mb-6 max-w-md">
+                                Import Miro boards or upload documents. The AI will automatically find connections
+                                between your content based on topics, themes, and concepts.
                             </p>
                             <Button
-                                variant="outline"
-                                className="border-white/20 text-white hover:bg-white/10"
+                                className="rounded-full px-6"
+                                style={{ backgroundColor: MIRO.yellow, color: MIRO.dark }}
                                 onClick={() => window.location.href = '/chat'}
                             >
                                 Go to Chat
@@ -134,18 +145,18 @@ export default function NetworkPage() {
 
                 {/* Stats Bar */}
                 {isAuthenticated && graphData.nodes.length > 0 && (
-                    <div className="px-6 py-3 border-t border-white/5 bg-black">
+                    <div className="px-6 py-3 border-t border-gray-200 bg-white">
                         <div className="max-w-7xl mx-auto flex items-center justify-between">
-                            <div className="flex gap-6 text-xs text-zinc-500">
+                            <div className="flex gap-6 text-xs text-[#050038]/60">
                                 <span>
-                                    <strong className="text-zinc-300">{graphData.nodes.length}</strong> Documents
+                                    <strong className="text-[#050038]">{graphData.nodes.length}</strong> Items
                                 </span>
                                 <span>
-                                    <strong className="text-zinc-300">{graphData.edges.length}</strong> Connections
+                                    <strong className="text-[#050038]">{graphData.edges.length}</strong> Connections
                                 </span>
                             </div>
-                            <p className="text-xs text-zinc-600">
-                                Click a node to view document • Scroll to zoom • Drag to pan
+                            <p className="text-xs text-[#050038]/50">
+                                Click a node to view • Scroll to zoom • Drag to pan
                             </p>
                         </div>
                     </div>
